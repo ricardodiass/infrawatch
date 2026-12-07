@@ -71,6 +71,30 @@ Endpoints disponíveis:
 | `/health/ready` | Verificar se o banco está acessível |
 | `/docs` | Documentação interativa da API |
 
+## Executar o agente Linux
+
+O agente coleta métricas locais de CPU, memória RAM, discos e tempo de atividade do sistema.
+
+Inicie o agente com:
+
+`.venv/bin/python -m agent.main`
+
+Por padrão, as métricas ficam disponíveis em:
+
+`http://127.0.0.1:9100/metrics`
+
+Configurações disponíveis no arquivo `.env`:
+
+| Variável | Padrão | Finalidade |
+|---|---|---|
+| `METRICS_HOST` | `127.0.0.1` | Endereço de escuta |
+| `METRICS_PORT` | `9100` | Porta HTTP |
+| `AGENT_COLLECTION_INTERVAL_SECONDS` | `15` | Intervalo entre coletas |
+
+O agente exporta métricas de CPU, memória, armazenamento e uptime no formato Prometheus. Por padrão, ignora sistemas de arquivos virtuais e volumes Snap.
+
+O endereço padrão permite acesso local. Para monitoramento remoto, configure a exposição de rede conscientemente e restrinja o acesso por firewall.
+
 ## Testes e qualidade
 
 - Testes: `.venv/bin/pytest -q --tb=short`
@@ -93,9 +117,9 @@ O GitHub Actions executa instalação das dependências, verificação de format
 
 ## Estado do projeto
 
-Em desenvolvimento. A configuração inicial, a conexão SQLAlchemy, os endpoints de saúde, os testes e a integração contínua estão implementados.
+Em desenvolvimento. A configuração inicial, a API de saúde, o agente de métricas Linux, a exportação Prometheus, os testes automatizados e a integração contínua estão implementados.
 
-As próximas etapas incluem o agente Linux, monitoramento HTTP/HTTPS, verificação de certificados e integração com Prometheus e Grafana.
+As próximas etapas incluem monitoramento HTTP/HTTPS, verificação de certificados digitais e dashboards e alertas no Grafana.
 
 ## Autor
 
