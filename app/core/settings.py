@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
     api_port: int = Field(default=8000, ge=1, le=65535)
     metrics_port: int = Field(default=9100, ge=1, le=65535)
+    metrics_host: str = "127.0.0.1"
+    agent_collection_interval_seconds: int = Field(
+        default=15,
+        ge=1,
+        le=3600,
+    )
 
 
 @lru_cache
