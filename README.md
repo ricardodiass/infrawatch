@@ -62,12 +62,12 @@ O InfraWatch é dividido em três componentes: API de gerenciamento, agente de c
 ```mermaid
 flowchart LR
     subgraph APP["InfraWatch"]
-        API["FastAPI\nAPI REST :8000\nX-API-Key"]
-        DB[("PostgreSQL\nInventário de serviços")]
+        API["FastAPI<br/>API REST :8000<br/>X-API-Key"]
+        DB[("PostgreSQL<br/>Inventário de serviços")]
         AGENT["Agente Python"]
-        SYS["Coleta Linux\nCPU · memória · disco · uptime"]
-        SCHED["Scheduler HTTP/HTTPS\nIntervalos configuráveis"]
-        EXPORT["Exportador Prometheus\n/metrics :9100"]
+        SYS["Coleta Linux<br/>CPU · memória · disco · uptime"]
+        SCHED["Scheduler HTTP/HTTPS<br/>Intervalos configuráveis"]
+        EXPORT["Exportador Prometheus<br/>/metrics :9100"]
 
         API <--> DB
         AGENT --> SYS
@@ -78,8 +78,8 @@ flowchart LR
     end
 
     TARGETS["Serviços HTTP/HTTPS autorizados"]
-    PROM["Prometheus :9091\nScrape · regras de alerta"]
-    GRAFANA["Grafana :3001\nDashboards"]
+    PROM["Prometheus :9091<br/>Scrape · regras de alerta"]
+    GRAFANA["Grafana :3001<br/>Dashboards"]
     AM["Alertmanager :9094"]
     DISCORD["Discord"]
 
