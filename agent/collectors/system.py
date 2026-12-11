@@ -1,5 +1,7 @@
+import os
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 import psutil
 
@@ -48,6 +50,8 @@ def collect_system_metrics() -> SystemMetrics:
 
     disks = []
     seen_mountpoints = set()
+    host_root_value = os.getenv("INFRAWATCH_HOST_ROOT")
+    host_root = Path(host_root_value) if host_root_value else None
 
     for partition in psutil.disk_partitions(all=False):
         filesystem = partition.fstype.lower()
@@ -57,10 +61,24 @@ def collect_system_metrics() -> SystemMetrics:
         ):
             continue
 
-        if partition.mountpoint in seen_mountpoints:
+        metric_mountpoint = partition.mountpoint
+
+        if host_root is not None:
+            try:
+                relative_mountpoint = Path(partition.mountpoint).relative_to(host_root)
+            except ValueError:
+                continue
+
+            metric_mountpoint = (
+                "/"
+                if str(relative_mountpoint) == "."
+                else f"/{relative_mountpoint.as_posix()}"
+            )
+
+        if metric_mountpoint in seen_mountpoints:
             continue
 
-        seen_mountpoints.add(partition.mountpoint)
+        seen_mountpoints.add(metric_mountpoint)
 
         try:
             usage = psutil.disk_usage(partition.mountpoint)
@@ -70,7 +88,7 @@ def collect_system_metrics() -> SystemMetrics:
         disks.append(
             DiskMetrics(
                 device=partition.device,
-                mountpoint=partition.mountpoint,
+                mountpoint=metric_mountpoint,
                 filesystem=partition.fstype,
                 total_bytes=usage.total,
                 used_bytes=usage.used,

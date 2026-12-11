@@ -246,7 +246,19 @@ O hostname precisa estar autorizado em `MONITOR_ALLOWED_HOSTS`.
 
 ## Executar o agente
 
-    .venv/bin/python -m agent.main
+O agente é gerenciado pelo Docker Compose e inicia automaticamente junto com a infraestrutura. Na primeira execução, construa a imagem e inicie o serviço:
+
+    docker compose up -d --build agent
+
+Para acompanhar os registros do agente:
+
+    docker compose logs -f agent
+
+Para interromper somente o agente:
+
+    docker compose stop agent
+
+Antes de iniciar o contêiner pela primeira vez, encerre qualquer instância iniciada manualmente com `.venv/bin/python -m agent.main`, para liberar a porta 9100.
 
 O agente realiza ciclos independentes de coleta dos recursos Linux e monitoramento dos serviços cadastrados. Para cada serviço HTTPS, também consulta o certificado apresentado pelo servidor e publica sua data de vencimento.
 
@@ -271,10 +283,10 @@ Métricas TLS:
 
 ## Prometheus, Grafana e Alertmanager
 
-Inicie a infraestrutura:
+Inicie a infraestrutura e construa a imagem do agente:
 
     docker compose pull
-    docker compose up -d
+    docker compose up -d --build
 
 Interfaces locais:
 

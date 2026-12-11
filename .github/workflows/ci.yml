@@ -20,6 +20,24 @@ jobs:
       - name: Validate alert pipeline test script
         run: bash -n scripts/test_alert_pipeline.sh
 
+      - name: Validate Docker Compose
+        env:
+          GRAFANA_ADMIN_PASSWORD: ci-test-password
+          ALERTMANAGER_UID: "1000"
+          ALERTMANAGER_GID: "1000"
+        run: |
+          touch .env
+          mkdir -p .secrets .data/alertmanager
+          touch .secrets/discord_webhook_url
+          docker compose config --quiet
+
+      - name: Build agent Docker image
+        env:
+          GRAFANA_ADMIN_PASSWORD: ci-test-password
+          ALERTMANAGER_UID: "1000"
+          ALERTMANAGER_GID: "1000"
+        run: docker compose build agent
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
