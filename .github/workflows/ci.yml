@@ -17,6 +17,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Validate alert pipeline test script
+        run: bash -n scripts/test_alert_pipeline.sh
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
