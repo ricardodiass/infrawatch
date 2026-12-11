@@ -58,6 +58,115 @@ def test_exporter_publishes_healthy_http_probe():
     )
 
 
+def test_exporter_publishes_tls_certificate_expiry():
+    registry = CollectorRegistry()
+    exporter = PrometheusExporter(registry)
+    expiry = datetime(2030, 1, 1, tzinfo=UTC)
+
+    result = ProbeResult(
+        reachable=True,
+        status_code=200,
+        latency_ms=125.0,
+        tls_certificate_check_success=True,
+        tls_certificate_expiry=expiry,
+    )
+
+    exporter.update_http_probe("public-api", result)
+    samples = get_samples(registry)
+
+    assert (
+        get_value(
+            samples,
+            "infrawatch_tls_certificate_check_success",
+            "public-api",
+        )
+        == 1
+    )
+    assert (
+        get_value(
+            samples,
+            "infrawatch_tls_certificate_expiry_timestamp_seconds",
+            "public-api",
+        )
+        == expiry.timestamp()
+    )
+
+
+def test_failed_tls_inspection_clears_stale_expiry():
+    registry = CollectorRegistry()
+    exporter = PrometheusExporter(registry)
+    expiry = datetime(2030, 1, 1, tzinfo=UTC)
+
+    exporter.update_http_probe(
+        "public-api",
+        ProbeResult(
+            reachable=True,
+            status_code=200,
+            latency_ms=125.0,
+            tls_certificate_check_success=True,
+            tls_certificate_expiry=expiry,
+        ),
+    )
+    exporter.update_http_probe(
+        "public-api",
+        ProbeResult(
+            reachable=False,
+            status_code=None,
+            latency_ms=125.0,
+            error=ProbeErrorKind.TLS,
+            tls_certificate_check_success=False,
+        ),
+    )
+
+    samples = get_samples(registry)
+
+    assert (
+        get_value(
+            samples,
+            "infrawatch_tls_certificate_check_success",
+            "public-api",
+        )
+        == 0
+    )
+    assert not any(
+        sample.name == "infrawatch_tls_certificate_expiry_timestamp_seconds"
+        and sample.labels.get("target") == "public-api"
+        for sample in samples
+    )
+
+
+def test_http_probe_clears_tls_metrics_when_target_becomes_http():
+    registry = CollectorRegistry()
+    exporter = PrometheusExporter(registry)
+
+    exporter.update_http_probe(
+        "public-api",
+        ProbeResult(
+            reachable=True,
+            status_code=200,
+            latency_ms=125.0,
+            tls_certificate_check_success=True,
+            tls_certificate_expiry=datetime(2030, 1, 1, tzinfo=UTC),
+        ),
+    )
+    exporter.update_http_probe(
+        "public-api",
+        ProbeResult(
+            reachable=True,
+            status_code=200,
+            latency_ms=125.0,
+        ),
+    )
+
+    samples = get_samples(registry)
+
+    assert not any(
+        sample.name.startswith("infrawatch_tls_certificate_")
+        and sample.labels.get("target") == "public-api"
+        for sample in samples
+    )
+
+
 def test_http_error_is_reachable_but_unhealthy():
     registry = CollectorRegistry()
     exporter = PrometheusExporter(registry)
