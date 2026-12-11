@@ -44,8 +44,7 @@ def normalize_hostname(hostname: str) -> str:
         if (
             not label
             or len(label) > 63
-            or re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", label)
-            is None
+            or re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", label) is None
         ):
             raise TargetPolicyError("Invalid hostname.")
 
@@ -120,9 +119,7 @@ def resolve_target_addresses(
         address = result[4][0]
 
         if not is_permitted_address(address, allow_private_networks):
-            raise TargetPolicyError(
-                "Target resolves to a prohibited IP address."
-            )
+            raise TargetPolicyError("Target resolves to a prohibited IP address.")
 
         addresses.add(ipaddress.ip_address(address).compressed)
 
@@ -165,9 +162,7 @@ def validate_target_url(
             raise
         raise TargetPolicyError("Malformed target URL.") from exc
 
-    if hostname == "localhost" or hostname.endswith(
-        (".localhost", ".local")
-    ):
+    if hostname == "localhost" or hostname.endswith((".localhost", ".local")):
         raise TargetPolicyError("Local hostnames are not allowed.")
 
     allowed_hosts = get_allowed_hosts(settings)
