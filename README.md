@@ -1,8 +1,26 @@
 # InfraWatch
 
-Plataforma de monitoramento de infraestrutura desenvolvida em Python.
+[![InfraWatch CI](https://github.com/ricardodiass/infrawatch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ricardodiass/infrawatch/actions/workflows/ci.yml)
 
-O InfraWatch monitora recursos de servidores Linux, disponibilidade de serviços HTTP/HTTPS e validade dos certificados TLS, disponibilizando métricas, dashboards e alertas.
+Plataforma de monitoramento de infraestrutura desenvolvida em Python, com coleta de métricas Linux, monitoramento de serviços HTTP/HTTPS e acompanhamento da validade de certificados TLS.
+
+O projeto integra FastAPI, PostgreSQL, Prometheus, Grafana e Alertmanager para centralizar inventário, métricas, visualização e notificações.
+
+## Demonstração
+
+As capturas abaixo mostram os dashboards do Grafana em execução no ambiente local de desenvolvimento.
+
+### InfraWatch — Visão Geral
+
+![Dashboard InfraWatch - Visão Geral](docs/screenshots/infrawatch-overview.webp)
+
+*Visão dos indicadores de CPU, memória, disco, uptime, disponibilidade HTTP e latência.*
+
+### InfraWatch — Alertas
+
+![Dashboard InfraWatch - Alertas](docs/screenshots/infrawatch-alerts.webp)
+
+*Estado do painel durante uma janela sem alertas ativos. O teste de notificação ponta a ponta foi validado separadamente pelo Prometheus, Alertmanager e Discord.*
 
 ## Funcionalidades
 
@@ -39,17 +57,48 @@ O InfraWatch monitora recursos de servidores Linux, disponibilidade de serviços
 
 ## Arquitetura
 
-O projeto possui três componentes principais:
+O InfraWatch é dividido em três componentes: API de gerenciamento, agente de coleta e monitoramento.
 
-1. **API:** gerenciamento autenticado do inventário de serviços.
-2. **Agente:** coleta de métricas Linux, execução periódica das verificações HTTP/HTTPS e inspeção dos certificados TLS.
-3. **Monitoramento:** armazenamento de séries temporais, dashboards e distribuição de alertas.
+```mermaid
+flowchart LR
+    subgraph APP["InfraWatch"]
+        API["FastAPI\nAPI REST :8000\nX-API-Key"]
+        DB[("PostgreSQL\nInventário de serviços")]
+        AGENT["Agente Python"]
+        SYS["Coleta Linux\nCPU · memória · disco · uptime"]
+        SCHED["Scheduler HTTP/HTTPS\nIntervalos configuráveis"]
+        EXPORT["Exportador Prometheus\n/metrics :9100"]
 
-O PostgreSQL armazena o inventário. O Prometheus coleta as métricas. O Grafana apresenta os dashboards e o Alertmanager encaminha notificações ao Discord.
+        API <--> DB
+        AGENT --> SYS
+        AGENT --> SCHED
+        SCHED -->|Lê serviços ativos| DB
+        SYS --> EXPORT
+        SCHED -->|Disponibilidade · latência · TLS| EXPORT
+    end
 
-A inspeção TLS utiliza o endereço IP já validado pela política de destinos e preserva o hostname original no SNI. A coleta do vencimento ocorre em paralelo à requisição HTTP, que continua validando normalmente a cadeia e o hostname do certificado.
+    TARGETS["Serviços HTTP/HTTPS autorizados"]
+    PROM["Prometheus :9091\nScrape · regras de alerta"]
+    GRAFANA["Grafana :3001\nDashboards"]
+    AM["Alertmanager :9094"]
+    DISCORD["Discord"]
 
-As decisões arquiteturais estão documentadas em `docs/adr/`.
+    SCHED <-->|Verificações periódicas| TARGETS
+    EXPORT -->|Métricas| PROM
+    PROM -->|PromQL| GRAFANA
+    PROM -->|Alertas firing/resolved| AM
+    AM -->|Webhook| DISCORD
+```
+
+- **API:** operações de cadastro, consulta, atualização e exclusão do inventário de serviços, protegidas por chave de API.
+- **Agente:** coleta métricas do Linux e consulta o PostgreSQL para executar as verificações dos serviços ativos nos intervalos configurados.
+- **Prometheus:** coleta as métricas expostas pelo agente e avalia as regras de alerta.
+- **Grafana:** consulta o Prometheus para apresentar os dashboards de infraestrutura, serviços e alertas.
+- **Alertmanager:** agrupa e encaminha alertas e resoluções ao Discord.
+
+A inspeção TLS utiliza o endereço IP previamente validado pela política anti-SSRF e preserva o hostname original no SNI. Ela coleta somente informações do certificado público e não substitui a validação TLS normal da requisição HTTP principal.
+
+As interfaces da stack de monitoramento são vinculadas ao acesso local. As decisões arquiteturais estão documentadas em `docs/adr/`.
 
 ## Requisitos
 
