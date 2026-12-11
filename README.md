@@ -76,9 +76,12 @@ Crie o arquivo de configuração:
 
 Configure no `.env` as credenciais reais do PostgreSQL e Grafana. Ajuste também `ALERTMANAGER_UID` e `ALERTMANAGER_GID` para os valores de `id -u` e `id -g`.
 
-Gere uma chave forte para a API e salve o valor na variável `API_KEY` do arquivo `.env`:
+Gere e grave uma chave forte diretamente no `.env` (o valor não será exibido no terminal):
 
-    openssl rand -hex 32
+    API_KEY="$(openssl rand -hex 32)"
+    sed -i '/^API_KEY=/d' .env
+    printf 'API_KEY=%s\\n' "$API_KEY" >> .env
+    unset API_KEY
 
 Não utilize os valores fictícios do arquivo de exemplo. Não compartilhe nem versione a chave gerada.
 
@@ -159,6 +162,20 @@ Para fazer uma requisição autenticada, informe a chave gerada:
 
     curl http://127.0.0.1:8000/services \\
       -H "X-API-Key: SUA_CHAVE_API"
+
+## Cadastrar um serviço
+
+    curl -X POST http://127.0.0.1:8000/services \\
+      -H "X-API-Key: SUA_CHAVE_API" \\
+      -H "Content-Type: application/json" \\
+      -d '{
+        "name": "Example Website",
+        "url": "https://example.com",
+        "is_active": true,
+        "interval_seconds": 60
+      }'
+
+O hostname precisa estar autorizado em `MONITOR_ALLOWED_HOSTS`.
 
 ## Executar o agente
 
