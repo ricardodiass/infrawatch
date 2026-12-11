@@ -20,6 +20,13 @@ jobs:
       - name: Validate alert pipeline test script
         run: bash -n scripts/test_alert_pipeline.sh
 
+      - name: Validate Docker Compose
+        env:
+          GRAFANA_ADMIN_PASSWORD: ci-test-password
+          ALERTMANAGER_UID: "1000"
+          ALERTMANAGER_GID: "1000"
+        run: docker compose config --quiet
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
