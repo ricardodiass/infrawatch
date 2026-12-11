@@ -8,19 +8,26 @@ O projeto integra FastAPI, PostgreSQL, Prometheus, Grafana e Alertmanager para c
 
 ## Demonstração
 
-As capturas abaixo mostram os dashboards do Grafana em execução no ambiente local de desenvolvimento.
+As capturas abaixo mostram o InfraWatch em execução no ambiente local de desenvolvimento.
 
 ### InfraWatch — Visão Geral
 
 ![Dashboard InfraWatch - Visão Geral](docs/screenshots/infrawatch-overview.webp)
 
-*Visão dos indicadores de CPU, memória, disco, uptime, disponibilidade HTTP e latência.*
+*Indicadores de CPU, memória, disco, uptime, disponibilidade HTTP e latência.*
 
-### InfraWatch — Alertas
+### Monitoramento de certificados TLS
 
-![Dashboard InfraWatch - Alertas](docs/screenshots/infrawatch-alerts.webp)
+![Dashboard InfraWatch - Monitoramento TLS](docs/screenshots/infrawatch-tls.webp)
 
-*Estado do painel durante uma janela sem alertas ativos. O teste de notificação ponta a ponta foi validado separadamente pelo Prometheus, Alertmanager e Discord.*
+*Detalhes da disponibilidade HTTP e da inspeção TLS, incluindo o prazo estimado para vencimento do certificado.*
+
+### Regras de alerta
+
+![Regras de alerta do InfraWatch no Grafana](docs/screenshots/infrawatch-alerts.webp)
+
+*As nove regras do Prometheus aparecem em estado normal nesta captura. O fluxo de disparo e encaminhamento ao Discord foi validado separadamente com um alerta sintético.*
+
 
 ## Funcionalidades
 
