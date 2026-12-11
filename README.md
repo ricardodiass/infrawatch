@@ -1,129 +1,245 @@
 # InfraWatch
 
-Plataforma de monitoramento de infraestrutura desenvolvida com Python.
+Plataforma de monitoramento de infraestrutura desenvolvida em Python.
 
-O objetivo é monitorar servidores Linux, disponibilidade de serviços HTTP/HTTPS e validade de certificados digitais.
+O InfraWatch monitora recursos de servidores Linux e disponibilidade de serviços HTTP/HTTPS, disponibilizando métricas, dashboards e alertas.
 
-## Objetivos
+## Funcionalidades
 
-- Coletar métricas de CPU, memória RAM e disco.
-- Monitorar disponibilidade e tempo de resposta de serviços.
-- Acompanhar validade e vencimento de certificados TLS.
-- Expor métricas para o Prometheus.
-- Disponibilizar dashboards e alertas no Grafana.
-- Gerenciar inventário por uma API FastAPI.
+- Coleta de CPU, memória RAM, armazenamento e uptime.
+- Inventário de serviços monitorados.
+- API REST para cadastro, consulta, atualização e exclusão.
+- Monitoramento HTTP/HTTPS com intervalos individuais.
+- Verificação de disponibilidade, código HTTP e latência.
+- Validação TLS e proteção contra SSRF.
+- Exportação de métricas para Prometheus.
+- Dashboards provisionados automaticamente no Grafana.
+- Alertas de disponibilidade, latência, CPU, memória e disco.
+- Notificações de disparo e resolução pelo Discord.
+- Migrations gerenciadas pelo Alembic.
 
 ## Tecnologias
 
 - Python 3.12+
-- FastAPI
+- FastAPI e Uvicorn
+- Pydantic v2
+- SQLAlchemy 2 e Alembic
 - PostgreSQL
-- SQLAlchemy e Alembic
-- Prometheus e Grafana
-- psutil
+- HTTPX e psutil
+- Prometheus
+- Grafana
+- Alertmanager
 - Docker Compose
 - Pytest e Ruff
 - GitHub Actions
 
 ## Arquitetura
 
-O projeto será dividido em três componentes:
+O projeto possui três componentes principais:
 
-1. API: gerenciamento de servidores, serviços e certificados.
-2. Agente Python: coleta de métricas dos servidores Linux.
-3. Monitoramento: verificações HTTP/HTTPS e exposição de métricas.
+1. **API:** gerenciamento do inventário de serviços.
+2. **Agente:** coleta de métricas Linux e execução periódica das verificações HTTP/HTTPS.
+3. **Monitoramento:** armazenamento de séries temporais, dashboards e distribuição de alertas.
 
-O PostgreSQL armazenará informações de inventário e configuração. O Prometheus será responsável pelas séries temporais e o Grafana pela visualização dos indicadores.
+O PostgreSQL armazena o inventário. O Prometheus coleta as métricas. O Grafana apresenta os dashboards e o Alertmanager encaminha notificações ao Discord.
 
 As decisões arquiteturais estão documentadas em `docs/adr/`.
 
 ## Requisitos
 
+- Linux.
 - Python 3.12 ou superior.
+- Docker e Docker Compose.
 - Git.
-- PostgreSQL para utilizar o endpoint de prontidão da aplicação.
+- OpenSSL.
+- PostgreSQL 16.
+- Webhook Discord para notificações.
 
-## Instalação local
+## Instalação
 
-Clone o repositório: `git clone https://github.com/ricardodiass/infrawatch.git`
+Clone o repositório:
 
-Entre na pasta: `cd infrawatch`
+    git clone https://github.com/ricardodiass/infrawatch.git
+    cd infrawatch
 
-Crie o ambiente virtual: `python3.12 -m venv .venv`
+Crie o ambiente virtual e instale as dependências:
 
-Instale as dependências: `.venv/bin/python -m pip install -e ".[dev]"`
+    python3.12 -m venv .venv
+    .venv/bin/python -m pip install --upgrade pip
+    .venv/bin/pip install -e ".[dev]"
 
-Copie as configurações: `cp .env.example .env`
+Crie o arquivo de configuração:
 
-Edite o arquivo `.env` e configure a variável `DATABASE_URL` para apontar para seu PostgreSQL.
+    cp .env.example .env
+    chmod 600 .env
+
+Configure no `.env` as credenciais reais do PostgreSQL e Grafana. Ajuste também `ALERTMANAGER_UID` e `ALERTMANAGER_GID` para os valores de `id -u` e `id -g`.
+
+Não utilize os valores fictícios do arquivo de exemplo.
+
+## PostgreSQL
+
+Exemplo de instalação local com Docker:
+
+    DB_PASSWORD="$(openssl rand -hex 24)"
+
+    docker run -d \
+      --name infrawatch-db \
+      --restart unless-stopped \
+      -e POSTGRES_DB=infrawatch \
+      -e POSTGRES_USER=infrawatch \
+      -e POSTGRES_PASSWORD="$DB_PASSWORD" \
+      -p 127.0.0.1:5435:5432 \
+      -v infrawatch_pgdata:/var/lib/postgresql/data \
+      postgres:16
+
+Configure a variável `DATABASE_URL` no `.env`, utilizando a senha gerada.
+
+Aplique as migrations:
+
+    .venv/bin/alembic upgrade head
+
+## Configuração do monitoramento
+
+Configure as seguintes variáveis no `.env`:
+
+| Variável | Finalidade |
+|---|---|
+| `DATABASE_URL` | Conexão PostgreSQL |
+| `API_HOST` | Endereço da API |
+| `API_PORT` | Porta da API |
+| `METRICS_HOST` | Endereço de exposição das métricas |
+| `METRICS_PORT` | Porta do agente |
+| `AGENT_COLLECTION_INTERVAL_SECONDS` | Intervalo de coleta Linux |
+| `MONITOR_ALLOWED_HOSTS` | Hosts autorizados, separados por vírgula |
+| `MONITOR_ALLOW_PRIVATE_NETWORKS` | Permissão para destinos privados |
+| `MONITOR_TIMEOUT_SECONDS` | Timeout das verificações |
+| `GRAFANA_ADMIN_PASSWORD` | Senha administrativa do Grafana |
+| `ALERTMANAGER_UID` | UID do usuário local |
+| `ALERTMANAGER_GID` | GID do grupo local |
+
+Para configurar o Discord, crie um webhook no canal desejado e armazene sua URL em:
+
+    .secrets/discord_webhook_url
+
+Proteja os arquivos locais:
+
+    mkdir -p .secrets .data/alertmanager
+    chmod 700 .secrets .data/alertmanager
+    chmod 600 .secrets/discord_webhook_url
+
+Os arquivos `.env`, `.secrets` e `.data` não devem ser versionados.
 
 ## Executar a API
 
-Inicie a aplicação com:
-
-`.venv/bin/uvicorn app.main:app --reload`
+    .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Endpoints disponíveis:
 
-| Endpoint | Finalidade |
-|---|---|
-| `/health` | Verificar se a aplicação está ativa |
-| `/health/ready` | Verificar se o banco está acessível |
-| `/docs` | Documentação interativa da API |
-
-## Executar o agente Linux
-
-O agente coleta métricas locais de CPU, memória RAM, discos e tempo de atividade do sistema.
-
-Inicie o agente com:
-
-`.venv/bin/python -m agent.main`
-
-Por padrão, as métricas ficam disponíveis em:
-
-`http://127.0.0.1:9100/metrics`
-
-Configurações disponíveis no arquivo `.env`:
-
-| Variável | Padrão | Finalidade |
+| Endpoint | Método | Finalidade |
 |---|---|---|
-| `METRICS_HOST` | `127.0.0.1` | Endereço de escuta |
-| `METRICS_PORT` | `9100` | Porta HTTP |
-| `AGENT_COLLECTION_INTERVAL_SECONDS` | `15` | Intervalo entre coletas |
+| `/health` | GET | Estado da aplicação |
+| `/health/ready` | GET | Prontidão do banco |
+| `/services` | POST | Cadastrar serviço |
+| `/services` | GET | Listar serviços |
+| `/services/{id}` | GET | Consultar serviço |
+| `/services/{id}` | PATCH | Atualizar serviço |
+| `/services/{id}` | DELETE | Excluir serviço |
+| `/docs` | GET | Documentação OpenAPI |
 
-O agente exporta métricas de CPU, memória, armazenamento e uptime no formato Prometheus. Por padrão, ignora sistemas de arquivos virtuais e volumes Snap.
+A API ainda não possui autenticação. Mantenha-a acessível somente localmente.
 
-O endereço padrão permite acesso local. Para monitoramento remoto, configure a exposição de rede conscientemente e restrinja o acesso por firewall.
+## Executar o agente
+
+    .venv/bin/python -m agent.main
+
+O agente realiza ciclos independentes de coleta dos recursos Linux e monitoramento dos serviços cadastrados.
+
+As métricas ficam disponíveis em:
+
+    http://127.0.0.1:9100/metrics
+
+## Cadastrar um serviço
+
+Exemplo:
+
+    curl -X POST http://127.0.0.1:8000/services \
+      -H "Content-Type: application/json" \
+      -d '{
+        "name": "Example Website",
+        "url": "https://example.com",
+        "is_active": true,
+        "interval_seconds": 60
+      }'
+
+O hostname precisa estar autorizado em `MONITOR_ALLOWED_HOSTS`.
+
+## Prometheus, Grafana e Alertmanager
+
+Inicie a infraestrutura:
+
+    docker compose pull
+    docker compose up -d
+
+Interfaces locais:
+
+| Serviço | Endereço |
+|---|---|
+| Prometheus | http://127.0.0.1:9091 |
+| Grafana | http://127.0.0.1:3001 |
+| Alertmanager | http://127.0.0.1:9094 |
+| Agente | http://127.0.0.1:9100/metrics |
+
+O Grafana provisiona automaticamente a fonte Prometheus e os dashboards.
+
+Dashboards disponíveis:
+
+- InfraWatch - Visão Geral.
+- InfraWatch - Alertas.
+
+As regras do Prometheus incluem disponibilidade HTTP, agente indisponível, latência elevada, CPU, memória e disco.
+
+O Alertmanager encaminha notificações de disparo e resolução para o Discord.
+
+Os containers utilizam volumes persistentes próprios. As interfaces de monitoramento ficam restritas ao acesso local.
 
 ## Testes e qualidade
 
-- Testes: `.venv/bin/pytest -q --tb=short`
-- Ruff: `.venv/bin/ruff check app agent tests`
-- Formatação: `.venv/bin/ruff format --check app agent tests`
+Execute os testes:
+
+    .venv/bin/pytest -q
+
+Verifique o código:
+
+    .venv/bin/ruff check .
+
+Verifique a formatação:
+
+    .venv/bin/ruff format --check app agent tests
 
 Os testes de integração utilizam SQLite em memória quando apropriado.
 
-## Integração contínua
-
-O GitHub Actions executa instalação das dependências, verificação de formatação, análise estática com Ruff e testes automatizados com Pytest.
-
 ## Segurança
 
-- Segredos devem ser fornecidos por variáveis de ambiente.
-- Arquivos `.env` não devem ser enviados ao Git.
-- O agente deve coletar somente métricas autorizadas.
-- Chaves privadas de certificados não devem ser armazenadas.
-- A API não deve executar comandos arbitrários nos servidores monitorados.
+- Não versionar arquivos `.env`, `.secrets` ou dados locais.
+- Não armazenar credenciais no código.
+- Não compartilhar URLs de webhooks.
+- Autorizar explicitamente os destinos monitorados.
+- Validar endereços DNS e impedir acesso indevido a redes locais.
+- Manter a validação TLS habilitada.
+- Não expor a API sem autenticação.
+- Não armazenar chaves privadas de certificados.
 
-## Estado do projeto
+## Roadmap
 
-Em desenvolvimento. A configuração inicial, a API de saúde, o agente de métricas Linux, a exportação Prometheus, os testes automatizados e a integração contínua estão implementados.
-
-As próximas etapas incluem monitoramento HTTP/HTTPS, verificação de certificados digitais e dashboards e alertas no Grafana.
+- Monitoramento da validade e vencimento de certificados TLS.
+- Autenticação e autorização da API.
+- Expansão dos dashboards e indicadores.
+- Melhorias na gestão e distribuição de alertas.
 
 ## Autor
 
-Ricardo Germano Dias
+**Ricardo Germano Dias**
 
 - GitHub: https://github.com/ricardodiass
 - LinkedIn: https://www.linkedin.com/in/ricardo-dias-b99040325/
