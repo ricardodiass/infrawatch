@@ -63,7 +63,7 @@ def test_run_agent_updates_metrics_and_shuts_down(monkeypatch):
 
     server_arguments = {}
 
-    def fake_start_http_server(**kwargs):
+    def fake_start_dashboard_server(**kwargs):
         server_arguments.update(kwargs)
         return server, server_thread
 
@@ -90,14 +90,18 @@ def test_run_agent_updates_metrics_and_shuts_down(monkeypatch):
     monkeypatch.setattr(agent_main, "Event", lambda: stop_event)
     monkeypatch.setattr(agent_main, "Thread", FakeThread)
     monkeypatch.setattr(agent_main, "collect_system_metrics", lambda: metrics)
-    monkeypatch.setattr(agent_main, "start_http_server", fake_start_http_server)
+    monkeypatch.setattr(
+        agent_main,
+        "start_dashboard_server",
+        fake_start_dashboard_server,
+    )
     monkeypatch.setattr(agent_main.time, "sleep", fake_sleep)
 
     agent_main.run_agent()
 
     assert server_arguments == {
+        "host": "127.0.0.1",
         "port": 9100,
-        "addr": "127.0.0.1",
         "registry": registry,
     }
     assert len(monitor_threads) == 1
