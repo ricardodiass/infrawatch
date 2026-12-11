@@ -9,6 +9,7 @@ O InfraWatch monitora recursos de servidores Linux e disponibilidade de serviço
 - Coleta de CPU, memória RAM, armazenamento e uptime.
 - Inventário de serviços monitorados.
 - API REST para cadastro, consulta, atualização e exclusão.
+- Autenticação da API por chave (API Key).
 - Monitoramento HTTP/HTTPS com intervalos individuais.
 - Verificação de disponibilidade, código HTTP e latência.
 - Validação TLS e proteção contra SSRF.
@@ -37,7 +38,7 @@ O InfraWatch monitora recursos de servidores Linux e disponibilidade de serviço
 
 O projeto possui três componentes principais:
 
-1. **API:** gerenciamento do inventário de serviços.
+1. **API:** gerenciamento autenticado do inventário de serviços.
 2. **Agente:** coleta de métricas Linux e execução periódica das verificações HTTP/HTTPS.
 3. **Monitoramento:** armazenamento de séries temporais, dashboards e distribuição de alertas.
 
@@ -75,7 +76,11 @@ Crie o arquivo de configuração:
 
 Configure no `.env` as credenciais reais do PostgreSQL e Grafana. Ajuste também `ALERTMANAGER_UID` e `ALERTMANAGER_GID` para os valores de `id -u` e `id -g`.
 
-Não utilize os valores fictícios do arquivo de exemplo.
+Gere uma chave forte para a API e salve o valor na variável `API_KEY` do arquivo `.env`:
+
+    openssl rand -hex 32
+
+Não utilize os valores fictícios do arquivo de exemplo. Não compartilhe nem versione a chave gerada.
 
 ## PostgreSQL
 
@@ -106,6 +111,7 @@ Configure as seguintes variáveis no `.env`:
 | Variável | Finalidade |
 |---|---|
 | `DATABASE_URL` | Conexão PostgreSQL |
+| `API_KEY` | Chave de autenticação da API (64 caracteres hexadecimais) |
 | `API_HOST` | Endereço da API |
 | `API_PORT` | Porta da API |
 | `METRICS_HOST` | Endereço de exposição das métricas |
@@ -136,18 +142,23 @@ Os arquivos `.env`, `.secrets` e `.data` não devem ser versionados.
 
 Endpoints disponíveis:
 
-| Endpoint | Método | Finalidade |
-|---|---|---|
-| `/health` | GET | Estado da aplicação |
-| `/health/ready` | GET | Prontidão do banco |
-| `/services` | POST | Cadastrar serviço |
-| `/services` | GET | Listar serviços |
-| `/services/{id}` | GET | Consultar serviço |
-| `/services/{id}` | PATCH | Atualizar serviço |
-| `/services/{id}` | DELETE | Excluir serviço |
-| `/docs` | GET | Documentação OpenAPI |
+| Endpoint | Método | Autenticação | Finalidade |
+|---|---|---|---|
+| `/health` | GET | Não | Estado da aplicação |
+| `/health/ready` | GET | Não | Prontidão do banco |
+| `/services` | POST | API Key | Cadastrar serviço |
+| `/services` | GET | API Key | Listar serviços |
+| `/services/{id}` | GET | API Key | Consultar serviço |
+| `/services/{id}` | PATCH | API Key | Atualizar serviço |
+| `/services/{id}` | DELETE | API Key | Excluir serviço |
+| `/docs` | GET | Não | Documentação OpenAPI |
 
-A API ainda não possui autenticação. Mantenha-a acessível somente localmente.
+As rotas `/services` exigem o cabeçalho `X-API-Key`. A chave é comparada de forma segura e nunca é retornada pela API. Se `API_KEY` não estiver configurada, as operações de serviços retornam HTTP 503 e permanecem bloqueadas.
+
+Para fazer uma requisição autenticada, informe a chave gerada:
+
+    curl http://127.0.0.1:8000/services \\
+      -H "X-API-Key: SUA_CHAVE_API"
 
 ## Executar o agente
 
@@ -223,7 +234,10 @@ Os testes de integração utilizam SQLite em memória quando apropriado.
 
 - Não versionar arquivos `.env`, `.secrets` ou dados locais.
 - Não armazenar credenciais no código.
-- Não compartilhar URLs de webhooks.
+- Não compartilhar chaves de API ou URLs de webhooks.
+- Utilizar uma chave de API aleatória com 32 bytes (64 caracteres hexadecimais).
+- Proteger as operações de serviços com o cabeçalho `X-API-Key`.
+- Manter a API vinculada a `127.0.0.1` enquanto não houver TLS e controles adicionais de acesso.
 - Autorizar explicitamente os destinos monitorados.
 - Validar endereços DNS e impedir acesso indevido a redes locais.
 - Manter a validação TLS habilitada.
@@ -233,7 +247,7 @@ Os testes de integração utilizam SQLite em memória quando apropriado.
 ## Roadmap
 
 - Monitoramento da validade e vencimento de certificados TLS.
-- Autenticação e autorização da API.
+- Gestão de usuários, perfis e rotação de credenciais da API.
 - Expansão dos dashboards e indicadores.
 - Melhorias na gestão e distribuição de alertas.
 
