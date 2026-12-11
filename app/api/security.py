@@ -26,7 +26,7 @@ def require_api_key(
             detail="API authentication is not configured.",
         )
 
-    if api_key is None or not secrets.compare_digest(api_key, configured_key):
+    if api_key is None or not secrets.compare_digest(api_key.encode("utf-8"), configured_key.encode("utf-8")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing or invalid API key.",
