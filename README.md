@@ -339,7 +339,7 @@ Os testes de integração utilizam SQLite em memória quando apropriado.
 - A inspeção de vencimento coleta somente o certificado público apresentado pelo destino e não envia dados de aplicação.
 - Não armazenar chaves privadas de certificados.
 
-## Roadmap
+## Próximas etapas
 
 - Gestão de usuários, perfis e rotação de credenciais da API.
 - Expansão dos dashboards e indicadores.
