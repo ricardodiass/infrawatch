@@ -27,13 +27,13 @@ def client():
         with Session(engine) as db:
             yield db
 
-    test_settings = Settings(
-        _env_file=None,
-        api_key=SecretStr(TEST_API_KEY),
-    )
+    configured_key = TEST_API_KEY
 
     def override_get_settings():
-        return test_settings
+        return Settings(
+            _env_file=None,
+            api_key=SecretStr(configured_key),
+        )
 
     previous_db = app.dependency_overrides.get(get_db)
     previous_settings = app.dependency_overrides.get(get_settings)
@@ -49,7 +49,17 @@ def client():
         ) as test_client:
             return await test_client.request(method, path, **kwargs)
 
-    def request(method, path, *, authenticated=True, **kwargs):
+    def request(
+        method,
+        path,
+        *,
+        authenticated=True,
+        api_key_configured=True,
+        **kwargs,
+    ):
+        nonlocal configured_key
+        configured_key = TEST_API_KEY if api_key_configured else ""
+
         headers = dict(kwargs.pop("headers", {}))
 
         if authenticated:
@@ -92,6 +102,15 @@ def test_services_reject_missing_or_invalid_api_key(client):
 
     assert missing_key.status_code == 401
     assert invalid_key.status_code == 401
+
+
+def test_services_are_unavailable_without_configured_api_key(client):
+    response = client("GET", "/services", api_key_configured=False)
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "API authentication is not configured."
+    }
 
 
 def test_create_and_get_service(client):
