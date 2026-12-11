@@ -187,21 +187,6 @@ As métricas ficam disponíveis em:
 
     http://127.0.0.1:9100/metrics
 
-## Cadastrar um serviço
-
-Exemplo:
-
-    curl -X POST http://127.0.0.1:8000/services \
-      -H "Content-Type: application/json" \
-      -d '{
-        "name": "Example Website",
-        "url": "https://example.com",
-        "is_active": true,
-        "interval_seconds": 60
-      }'
-
-O hostname precisa estar autorizado em `MONITOR_ALLOWED_HOSTS`.
-
 ## Prometheus, Grafana e Alertmanager
 
 Inicie a infraestrutura:
