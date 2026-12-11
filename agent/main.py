@@ -1,10 +1,13 @@
 import logging
 import time
+from threading import Event, Thread
 
 from prometheus_client import CollectorRegistry, start_http_server
 
 from agent.collectors.system import collect_system_metrics
+from agent.http_monitor import HTTPMonitorScheduler, run_http_monitor_loop
 from agent.prometheus import PrometheusExporter
+from app.core.database import get_session_factory
 from app.core.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -17,10 +20,28 @@ def run_agent() -> None:
 
     exporter.update(collect_system_metrics())
 
-    server, thread = start_http_server(
+    server, server_thread = start_http_server(
         port=settings.metrics_port,
         addr=settings.metrics_host,
         registry=registry,
+    )
+
+    stop_event = Event()
+
+    scheduler = HTTPMonitorScheduler(
+        session_factory=get_session_factory(),
+        exporter=exporter,
+        settings=settings,
+    )
+
+    monitor_thread = Thread(
+        target=run_http_monitor_loop,
+        kwargs={
+            "scheduler": scheduler,
+            "stop_event": stop_event,
+        },
+        name="infrawatch-http-monitor",
+        daemon=True,
     )
 
     logger.info(
@@ -30,15 +51,22 @@ def run_agent() -> None:
     )
 
     try:
+        monitor_thread.start()
+
         while True:
             time.sleep(settings.agent_collection_interval_seconds)
             exporter.update(collect_system_metrics())
+
     except KeyboardInterrupt:
         logger.info("Encerrando InfraWatch Agent...")
+
     finally:
+        stop_event.set()
+        monitor_thread.join(timeout=5)
+
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        server_thread.join(timeout=5)
 
 
 def main() -> None:

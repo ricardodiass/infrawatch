@@ -1,10 +1,11 @@
 from prometheus_client import CollectorRegistry, Gauge
 
 from agent.collectors.system import SystemMetrics
+from app.schemas.probes import ProbeResult
 
 
 class PrometheusExporter:
-    """Expose system metrics through a Prometheus registry."""
+    """Expose system and HTTP probe metrics through Prometheus."""
 
     def __init__(self, registry: CollectorRegistry | None = None) -> None:
         registry = registry if registry is not None else CollectorRegistry()
@@ -75,6 +76,43 @@ class PrometheusExporter:
             registry=registry,
         )
 
+        probe_labels = ["target"]
+
+        self.http_probe_up = Gauge(
+            "infrawatch_http_probe_up",
+            "Whether the HTTP service is healthy (1) or unhealthy (0).",
+            probe_labels,
+            registry=registry,
+        )
+
+        self.http_probe_reachable = Gauge(
+            "infrawatch_http_probe_reachable",
+            "Whether the HTTP service returned an HTTP response.",
+            probe_labels,
+            registry=registry,
+        )
+
+        self.http_probe_status_code = Gauge(
+            "infrawatch_http_probe_status_code",
+            "Last HTTP response status code, or 0 if no response was received.",
+            probe_labels,
+            registry=registry,
+        )
+
+        self.http_probe_latency = Gauge(
+            "infrawatch_http_probe_latency_seconds",
+            "HTTP probe latency in seconds.",
+            probe_labels,
+            registry=registry,
+        )
+
+        self.http_probe_last_check = Gauge(
+            "infrawatch_http_probe_last_check_timestamp_seconds",
+            "Unix timestamp of the last HTTP probe.",
+            probe_labels,
+            registry=registry,
+        )
+
     def update(self, metrics: SystemMetrics) -> None:
         """Update Prometheus metrics with the latest system measurements."""
         self.cpu_usage.set(metrics.cpu_percent)
@@ -102,3 +140,24 @@ class PrometheusExporter:
             self.disk_usage.labels(**labels).set(disk.percent)
 
         self.uptime.set(metrics.uptime_seconds)
+
+    def update_http_probe(self, target: str, result: ProbeResult) -> None:
+        """Publish one HTTP probe result using a non-sensitive target identifier."""
+        if not target or target != target.strip():
+            raise ValueError("Target identifier must be non-empty and trimmed.")
+
+        labels = {"target": target}
+
+        self.http_probe_up.labels(**labels).set(int(result.healthy))
+        self.http_probe_reachable.labels(**labels).set(int(result.reachable))
+        self.http_probe_status_code.labels(**labels).set(result.status_code or 0)
+        self.http_probe_latency.labels(**labels).set(result.latency_ms / 1000)
+        self.http_probe_last_check.labels(**labels).set(result.checked_at.timestamp())
+
+    def remove_http_probe(self, target: str) -> None:
+        """Remove all HTTP probe metrics associated with one target."""
+        self.http_probe_up.remove(target)
+        self.http_probe_reachable.remove(target)
+        self.http_probe_status_code.remove(target)
+        self.http_probe_latency.remove(target)
+        self.http_probe_last_check.remove(target)

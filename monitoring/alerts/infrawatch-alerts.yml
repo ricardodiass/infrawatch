@@ -1,0 +1,53 @@
+groups:
+  - name: infrawatch-availability
+    rules:
+      - alert: InfraWatchHTTPServiceDown
+        expr: infrawatch_http_probe_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Serviço HTTP indisponível"
+          description: "O serviço {{ $labels.target }} está indisponível ou não saudável."
+
+      - alert: InfraWatchAgentDown
+        expr: up{job="infrawatch-agent"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Agente InfraWatch indisponível"
+          description: "O Prometheus não consegue coletar métricas do agente."
+
+      - alert: InfraWatchHTTPLatencyHigh
+        expr: infrawatch_http_probe_latency_seconds > 4
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latência HTTP elevada"
+          description: "O serviço {{ $labels.target }} apresenta latência acima de 4 segundos."
+
+      - alert: InfraWatchCPUHigh
+        expr: infrawatch_cpu_usage_percent > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Uso de CPU elevado"
+
+      - alert: InfraWatchMemoryHigh
+        expr: infrawatch_memory_usage_percent > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Uso de memória elevado"
+
+      - alert: InfraWatchDiskHigh
+        expr: infrawatch_disk_usage_percent > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Uso de disco elevado"

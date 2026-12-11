@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     app_debug: bool = False
 
     database_url: SecretStr = SecretStr(
-        "postgresql+psycopg://infrawatch:infrawatch@localhost:5432/infrawatch"
+        "postgresql+psycopg://infrawatch:CHANGE_ME@127.0.0.1:5435/infrawatch"
     )
 
     api_host: str = "127.0.0.1"
@@ -29,6 +29,14 @@ class Settings(BaseSettings):
         default=15,
         ge=1,
         le=3600,
+    )
+
+    monitor_allowed_hosts: str = ""
+    monitor_allow_private_networks: bool = False
+    monitor_timeout_seconds: float = Field(
+        default=5.0,
+        gt=0,
+        le=60,
     )
 
 
