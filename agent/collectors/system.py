@@ -65,9 +65,7 @@ def collect_system_metrics() -> SystemMetrics:
 
         if host_root is not None:
             try:
-                relative_mountpoint = Path(partition.mountpoint).relative_to(
-                    host_root
-                )
+                relative_mountpoint = Path(partition.mountpoint).relative_to(host_root)
             except ValueError:
                 continue
 
