@@ -2,7 +2,11 @@
   "id": null,
   "uid": "infrawatch-overview",
   "title": "InfraWatch - Visão Geral",
-  "tags": ["infrawatch", "infrastructure", "monitoring"],
+  "tags": [
+    "infrawatch",
+    "infrastructure",
+    "monitoring"
+  ],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
@@ -36,7 +40,12 @@
         "type": "prometheus",
         "uid": "infrawatch-prometheus"
       },
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
@@ -45,17 +54,31 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              {"color": "green", "value": null},
-              {"color": "orange", "value": 80},
-              {"color": "red", "value": 95}
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
             ]
           }
         },
         "overrides": []
       },
       "options": {
-        "legend": {"displayMode": "list", "placement": "bottom"},
-        "tooltip": {"mode": "single"}
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
       },
       "targets": [
         {
@@ -73,7 +96,12 @@
         "type": "prometheus",
         "uid": "infrawatch-prometheus"
       },
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
@@ -98,7 +126,12 @@
         "type": "prometheus",
         "uid": "infrawatch-prometheus"
       },
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
@@ -108,7 +141,10 @@
         "overrides": []
       },
       "options": {
-        "legend": {"displayMode": "table", "placement": "bottom"}
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
       },
       "targets": [
         {
@@ -126,7 +162,12 @@
         "type": "prometheus",
         "uid": "infrawatch-prometheus"
       },
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "dthms"
@@ -150,7 +191,12 @@
         "type": "prometheus",
         "uid": "infrawatch-prometheus"
       },
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -159,8 +205,14 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              {"color": "red", "value": null},
-              {"color": "green", "value": 1}
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
             ]
           }
         },
@@ -182,7 +234,12 @@
         "type": "prometheus",
         "uid": "infrawatch-prometheus"
       },
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "ms",
@@ -206,7 +263,12 @@
         "type": "prometheus",
         "uid": "infrawatch-prometheus"
       },
-      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24},
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "none"
@@ -216,6 +278,114 @@
       "targets": [
         {
           "expr": "infrawatch_http_probe_status_code",
+          "legendFormat": "Serviço {{target}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Dias até o vencimento dos certificados TLS",
+      "description": "Dias restantes até o vencimento do certificado HTTPS apresentado pelo serviço.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "infrawatch-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "d",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 7
+              },
+              {
+                "color": "green",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "expr": "(infrawatch_tls_certificate_expiry_timestamp_seconds - time()) / 86400",
+          "legendFormat": "Serviço {{target}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Inspeção dos certificados TLS",
+      "description": "1 = certificado consultado; 0 = falha na inspeção.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "infrawatch-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_tls_certificate_check_success",
           "legendFormat": "Serviço {{target}}",
           "refId": "A"
         }
