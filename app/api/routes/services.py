@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.api.security import require_api_key
 from app.core.database import get_db
 from app.schemas.monitored_service import (
     MonitoredServiceCreate,
@@ -17,7 +18,11 @@ from app.services.monitored_services import (
     update_monitored_service,
 )
 
-router = APIRouter(prefix="/services", tags=["Services"])
+router = APIRouter(
+    prefix="/services",
+    tags=["Services"],
+    dependencies=[Depends(require_api_key)],
+)
 
 DatabaseSession = Annotated[Session, Depends(get_db)]
 
