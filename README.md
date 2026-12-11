@@ -246,7 +246,13 @@ O agente realiza ciclos independentes de coleta dos recursos Linux e monitoramen
 
 A inspeção do certificado não envia dados de aplicação e não substitui a validação TLS da requisição HTTP principal. A inspeção utiliza o IP validado pela política de destinos e o SNI original.
 
-As métricas ficam disponíveis em:
+O agente disponibiliza uma interface visual local com indicadores resumidos:
+
+    http://127.0.0.1:9100/
+
+A página apresenta CPU, memória, armazenamento, uptime, disponibilidade HTTP, latência e acompanhamento de vencimento TLS. Os dados são atualizados automaticamente. O endpoint JSON usado pela página fica em `/api/status`.
+
+O endpoint técnico do Prometheus permanece disponível, sem alteração de formato, em:
 
     http://127.0.0.1:9100/metrics
 
@@ -271,9 +277,10 @@ Interfaces locais:
 | Prometheus | http://127.0.0.1:9091 |
 | Grafana | http://127.0.0.1:3001 |
 | Alertmanager | http://127.0.0.1:9094 |
-| Agente | http://127.0.0.1:9100/metrics |
+| Painel do agente | http://127.0.0.1:9100/ |
+| Métricas do agente | http://127.0.0.1:9100/metrics |
 
-O Grafana provisiona automaticamente a fonte Prometheus e os dashboards.
+O Grafana provisiona automaticamente a fonte Prometheus e os dashboards. O painel do agente oferece uma leitura rápida dos valores atuais; o Grafana continua responsável pelos gráficos históricos, dashboards e alertas.
 
 Dashboards disponíveis:
 
