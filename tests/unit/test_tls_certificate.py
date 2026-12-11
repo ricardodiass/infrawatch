@@ -1,10 +1,9 @@
-import socket
 import ssl
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from cryptography import x509
-from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
@@ -31,7 +30,7 @@ def make_certificate():
         .sign(private_key, hashes.SHA256())
     )
 
-    return certificate.public_bytes(x509.Encoding.DER), certificate.not_valid_after_utc
+    return certificate.public_bytes(serialization.Encoding.DER), certificate.not_valid_after_utc
 
 
 def test_inspector_uses_validated_ip_and_original_hostname_sni(monkeypatch):
