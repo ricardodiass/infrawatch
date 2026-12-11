@@ -31,6 +31,9 @@ jobs:
           touch .secrets/discord_webhook_url
           docker compose config --quiet
 
+      - name: Build agent Docker image
+        run: docker compose build agent
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
