@@ -32,6 +32,9 @@ dev = [
 where = ["."]
 include = ["app*", "agent*"]
 
+[tool.setuptools.package-data]
+agent = ["dashboard.html"]
+
 [tool.ruff]
 target-version = "py312"
 line-length = 88
