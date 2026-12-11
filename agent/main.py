@@ -2,9 +2,10 @@ import logging
 import time
 from threading import Event, Thread
 
-from prometheus_client import CollectorRegistry, start_http_server
+from prometheus_client import CollectorRegistry
 
 from agent.collectors.system import collect_system_metrics
+from agent.dashboard import start_dashboard_server
 from agent.http_monitor import HTTPMonitorScheduler, run_http_monitor_loop
 from agent.prometheus import PrometheusExporter
 from app.core.database import get_session_factory
@@ -20,9 +21,9 @@ def run_agent() -> None:
 
     exporter.update(collect_system_metrics())
 
-    server, server_thread = start_http_server(
+    server, server_thread = start_dashboard_server(
+        host=settings.metrics_host,
         port=settings.metrics_port,
-        addr=settings.metrics_host,
         registry=registry,
     )
 
@@ -45,7 +46,12 @@ def run_agent() -> None:
     )
 
     logger.info(
-        "InfraWatch Agent iniciado em http://%s:%s/metrics",
+        "InfraWatch Agent iniciado em http://%s:%s/",
+        settings.metrics_host,
+        settings.metrics_port,
+    )
+    logger.info(
+        "Métricas Prometheus disponíveis em http://%s:%s/metrics",
         settings.metrics_host,
         settings.metrics_port,
     )
