@@ -15,9 +15,7 @@ def make_certificate():
     private_key = ec.generate_private_key(ec.SECP256R1())
     now = datetime.now(UTC).replace(tzinfo=None)
     expiry = now + timedelta(days=45)
-    subject = x509.Name(
-        [x509.NameAttribute(NameOID.COMMON_NAME, "api.example.com")]
-    )
+    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "api.example.com")])
 
     certificate = (
         x509.CertificateBuilder()
@@ -30,7 +28,9 @@ def make_certificate():
         .sign(private_key, hashes.SHA256())
     )
 
-    return certificate.public_bytes(serialization.Encoding.DER), certificate.not_valid_after_utc
+    return certificate.public_bytes(
+        serialization.Encoding.DER
+    ), certificate.not_valid_after_utc
 
 
 def test_inspector_uses_validated_ip_and_original_hostname_sni(monkeypatch):
