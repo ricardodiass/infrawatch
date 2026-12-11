@@ -32,6 +32,10 @@ jobs:
           docker compose config --quiet
 
       - name: Build agent Docker image
+        env:
+          GRAFANA_ADMIN_PASSWORD: ci-test-password
+          ALERTMANAGER_UID: "1000"
+          ALERTMANAGER_GID: "1000"
         run: docker compose build agent
 
       - name: Set up Python
