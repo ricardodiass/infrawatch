@@ -25,7 +25,11 @@ jobs:
           GRAFANA_ADMIN_PASSWORD: ci-test-password
           ALERTMANAGER_UID: "1000"
           ALERTMANAGER_GID: "1000"
-        run: docker compose config --quiet
+        run: |
+          touch .env
+          mkdir -p .secrets .data/alertmanager
+          touch .secrets/discord_webhook_url
+          docker compose config --quiet
 
       - name: Set up Python
         uses: actions/setup-python@v7
