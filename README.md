@@ -2,7 +2,7 @@
 
 Plataforma de monitoramento de infraestrutura desenvolvida em Python.
 
-O InfraWatch monitora recursos de servidores Linux e disponibilidade de serviços HTTP/HTTPS, disponibilizando métricas, dashboards e alertas.
+O InfraWatch monitora recursos de servidores Linux, disponibilidade de serviços HTTP/HTTPS e validade dos certificados TLS, disponibilizando métricas, dashboards e alertas.
 
 ## Funcionalidades
 
@@ -12,8 +12,10 @@ O InfraWatch monitora recursos de servidores Linux e disponibilidade de serviço
 - Autenticação da API por chave (API Key).
 - Monitoramento HTTP/HTTPS com intervalos individuais.
 - Verificação de disponibilidade, código HTTP e latência.
+- Inspeção da data de vencimento dos certificados TLS de serviços HTTPS.
+- Exportação de métricas de validade dos certificados para Prometheus.
+- Alertas para certificados próximos do vencimento (30 dias) e vencimento crítico (7 dias).
 - Validação TLS e proteção contra SSRF.
-- Exportação de métricas para Prometheus.
 - Dashboards provisionados automaticamente no Grafana.
 - Alertas de disponibilidade, latência, CPU, memória e disco.
 - Notificações de disparo e resolução pelo Discord.
@@ -27,6 +29,7 @@ O InfraWatch monitora recursos de servidores Linux e disponibilidade de serviço
 - SQLAlchemy 2 e Alembic
 - PostgreSQL
 - HTTPX e psutil
+- cryptography
 - Prometheus
 - Grafana
 - Alertmanager
@@ -39,10 +42,12 @@ O InfraWatch monitora recursos de servidores Linux e disponibilidade de serviço
 O projeto possui três componentes principais:
 
 1. **API:** gerenciamento autenticado do inventário de serviços.
-2. **Agente:** coleta de métricas Linux e execução periódica das verificações HTTP/HTTPS.
+2. **Agente:** coleta de métricas Linux, execução periódica das verificações HTTP/HTTPS e inspeção dos certificados TLS.
 3. **Monitoramento:** armazenamento de séries temporais, dashboards e distribuição de alertas.
 
 O PostgreSQL armazena o inventário. O Prometheus coleta as métricas. O Grafana apresenta os dashboards e o Alertmanager encaminha notificações ao Discord.
+
+A inspeção TLS utiliza o endereço IP já validado pela política de destinos e preserva o hostname original no SNI. A coleta do vencimento ocorre em paralelo à requisição HTTP, que continua validando normalmente a cadeia e o hostname do certificado.
 
 As decisões arquiteturais estão documentadas em `docs/adr/`.
 
@@ -122,7 +127,7 @@ Configure as seguintes variáveis no `.env`:
 | `AGENT_COLLECTION_INTERVAL_SECONDS` | Intervalo de coleta Linux |
 | `MONITOR_ALLOWED_HOSTS` | Hosts autorizados, separados por vírgula |
 | `MONITOR_ALLOW_PRIVATE_NETWORKS` | Permissão para destinos privados |
-| `MONITOR_TIMEOUT_SECONDS` | Timeout das verificações |
+| `MONITOR_TIMEOUT_SECONDS` | Timeout das verificações HTTP e TLS |
 | `GRAFANA_ADMIN_PASSWORD` | Senha administrativa do Grafana |
 | `ALERTMANAGER_UID` | UID do usuário local |
 | `ALERTMANAGER_GID` | GID do grupo local |
@@ -160,14 +165,14 @@ As rotas `/services` exigem o cabeçalho `X-API-Key`. A chave é comparada de fo
 
 Para fazer uma requisição autenticada, informe a chave gerada:
 
-    curl http://127.0.0.1:8000/services \\
+    curl http://127.0.0.1:8000/services \
       -H "X-API-Key: SUA_CHAVE_API"
 
 ## Cadastrar um serviço
 
-    curl -X POST http://127.0.0.1:8000/services \\
-      -H "X-API-Key: SUA_CHAVE_API" \\
-      -H "Content-Type: application/json" \\
+    curl -X POST http://127.0.0.1:8000/services \
+      -H "X-API-Key: SUA_CHAVE_API" \
+      -H "Content-Type: application/json" \
       -d '{
         "name": "Example Website",
         "url": "https://example.com",
@@ -181,11 +186,20 @@ O hostname precisa estar autorizado em `MONITOR_ALLOWED_HOSTS`.
 
     .venv/bin/python -m agent.main
 
-O agente realiza ciclos independentes de coleta dos recursos Linux e monitoramento dos serviços cadastrados.
+O agente realiza ciclos independentes de coleta dos recursos Linux e monitoramento dos serviços cadastrados. Para cada serviço HTTPS, também consulta o certificado apresentado pelo servidor e publica sua data de vencimento.
+
+A inspeção do certificado não envia dados de aplicação e não substitui a validação TLS da requisição HTTP principal. A inspeção utiliza o IP validado pela política de destinos e o SNI original.
 
 As métricas ficam disponíveis em:
 
     http://127.0.0.1:9100/metrics
+
+Métricas TLS:
+
+| Métrica | Significado |
+|---|---|
+| `infrawatch_tls_certificate_check_success` | 1 quando a inspeção do certificado foi concluída; 0 em caso de falha |
+| `infrawatch_tls_certificate_expiry_timestamp_seconds` | Data e hora de vencimento do certificado em timestamp Unix |
 
 ## Prometheus, Grafana e Alertmanager
 
@@ -210,7 +224,7 @@ Dashboards disponíveis:
 - InfraWatch - Visão Geral.
 - InfraWatch - Alertas.
 
-As regras do Prometheus incluem disponibilidade HTTP, agente indisponível, latência elevada, CPU, memória e disco.
+As regras do Prometheus incluem disponibilidade HTTP, agente indisponível, latência elevada, vencimento de certificados TLS, CPU, memória e disco. Certificados com menos de 30 dias para vencer geram alertas de aviso; com menos de 7 dias, alertas críticos.
 
 O Alertmanager encaminha notificações de disparo e resolução para o Discord.
 
@@ -242,13 +256,12 @@ Os testes de integração utilizam SQLite em memória quando apropriado.
 - Manter a API vinculada a `127.0.0.1` enquanto não houver TLS e controles adicionais de acesso.
 - Autorizar explicitamente os destinos monitorados.
 - Validar endereços DNS e impedir acesso indevido a redes locais.
-- Manter a validação TLS habilitada.
-- Não expor a API sem autenticação.
+- Manter a validação TLS habilitada na verificação HTTP.
+- A inspeção de vencimento coleta somente o certificado público apresentado pelo destino e não envia dados de aplicação.
 - Não armazenar chaves privadas de certificados.
 
 ## Roadmap
 
-- Monitoramento da validade e vencimento de certificados TLS.
 - Gestão de usuários, perfis e rotação de credenciais da API.
 - Expansão dos dashboards e indicadores.
 - Melhorias na gestão e distribuição de alertas.

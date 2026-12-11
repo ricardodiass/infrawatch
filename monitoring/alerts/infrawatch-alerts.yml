@@ -28,6 +28,34 @@ groups:
           summary: "Latência HTTP elevada"
           description: "O serviço {{ $labels.target }} apresenta latência acima de 4 segundos."
 
+      - alert: InfraWatchTLSCertificateCheckFailed
+        expr: infrawatch_tls_certificate_check_success == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Não foi possível inspecionar o certificado TLS"
+          description: "A inspeção do certificado HTTPS do serviço {{ $labels.target }} falhou."
+
+      - alert: InfraWatchTLSCertificateExpiringSoon
+        expr: (infrawatch_tls_certificate_expiry_timestamp_seconds - time()) >= 7 * 24 * 60 * 60
+          and (infrawatch_tls_certificate_expiry_timestamp_seconds - time()) < 30 * 24 * 60 * 60
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Certificado TLS próximo do vencimento"
+          description: "O certificado do serviço {{ $labels.target }} vence em menos de 30 dias."
+
+      - alert: InfraWatchTLSCertificateExpiringCritical
+        expr: (infrawatch_tls_certificate_expiry_timestamp_seconds - time()) < 7 * 24 * 60 * 60
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Certificado TLS prestes a vencer"
+          description: "O certificado do serviço {{ $labels.target }} vence em menos de 7 dias."
+
       - alert: InfraWatchCPUHigh
         expr: infrawatch_cpu_usage_percent > 80
         for: 5m

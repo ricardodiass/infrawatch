@@ -3,6 +3,7 @@ import ipaddress
 import ssl
 import time
 from collections.abc import Callable
+from datetime import datetime
 
 import httpx
 
@@ -13,6 +14,7 @@ from app.services.target_policy import (
     ValidatedTarget,
     validate_target_url,
 )
+from app.workers.tls_certificate import inspect_tls_certificate
 
 
 def _build_host_header(target: ValidatedTarget) -> str:
@@ -50,14 +52,33 @@ def _classify_error(exc: httpx.HTTPError) -> ProbeErrorKind:
     return ProbeErrorKind.REQUEST
 
 
+async def _collect_tls_certificate(
+    target: ValidatedTarget,
+    settings: Settings,
+    inspector: Callable[[ValidatedTarget, float], datetime],
+) -> tuple[bool, datetime | None]:
+    """Collect the leaf certificate expiry without affecting the HTTP result."""
+    try:
+        expiry = await asyncio.to_thread(
+            inspector,
+            target,
+            settings.monitor_timeout_seconds,
+        )
+    except Exception:
+        return False, None
+
+    return True, expiry
+
+
 async def probe_http_service(
     url: str,
     settings: Settings,
     *,
     resolver: Callable | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
+    certificate_inspector: Callable[[ValidatedTarget, float], datetime] | None = None,
 ) -> ProbeResult:
-    """Check one authorized HTTP/HTTPS service without following redirects."""
+    """Check one authorized HTTP/HTTPS service and inspect HTTPS expiry."""
     started_at = time.perf_counter()
 
     try:
@@ -74,6 +95,14 @@ async def probe_http_service(
             error=ProbeErrorKind.POLICY,
         )
 
+    certificate_task = None
+
+    if target.scheme == "https":
+        inspector = certificate_inspector or inspect_tls_certificate
+        certificate_task = asyncio.create_task(
+            _collect_tls_certificate(target, settings, inspector)
+        )
+
     address = target.addresses[0]
     original_url = httpx.URL(url)
     pinned_url = original_url.copy_with(host=address)
@@ -86,6 +115,10 @@ async def probe_http_service(
         trust_env=False,
         retries=0,
     )
+
+    reachable = False
+    status_code = None
+    error = None
 
     try:
         async with httpx.AsyncClient(
@@ -101,19 +134,27 @@ async def probe_http_service(
                 extensions=extensions,
             ) as response:
                 status_code = response.status_code
-
-        return ProbeResult(
-            reachable=True,
-            status_code=status_code,
-            latency_ms=(time.perf_counter() - started_at) * 1000,
-        )
+                reachable = True
 
     except httpx.HTTPError as exc:
-        return ProbeResult(
-            reachable=False,
-            latency_ms=(time.perf_counter() - started_at) * 1000,
-            error=_classify_error(exc),
-        )
+        error = _classify_error(exc)
+
+    latency_ms = (time.perf_counter() - started_at) * 1000
+
+    certificate_check_success = None
+    certificate_expiry = None
+
+    if certificate_task is not None:
+        certificate_check_success, certificate_expiry = await certificate_task
+
+    return ProbeResult(
+        reachable=reachable,
+        status_code=status_code,
+        latency_ms=latency_ms,
+        error=error,
+        tls_certificate_check_success=certificate_check_success,
+        tls_certificate_expiry=certificate_expiry,
+    )
 
 
 def main() -> None:

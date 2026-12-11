@@ -5,7 +5,7 @@ from app.schemas.probes import ProbeResult
 
 
 class PrometheusExporter:
-    """Expose system and HTTP probe metrics through Prometheus."""
+    """Expose system, HTTP probe and TLS certificate metrics."""
 
     def __init__(self, registry: CollectorRegistry | None = None) -> None:
         registry = registry if registry is not None else CollectorRegistry()
@@ -113,6 +113,20 @@ class PrometheusExporter:
             registry=registry,
         )
 
+        self.tls_certificate_check_success = Gauge(
+            "infrawatch_tls_certificate_check_success",
+            "Whether the HTTPS leaf certificate could be inspected.",
+            probe_labels,
+            registry=registry,
+        )
+
+        self.tls_certificate_expiry = Gauge(
+            "infrawatch_tls_certificate_expiry_timestamp_seconds",
+            "Unix timestamp when the HTTPS leaf certificate expires.",
+            probe_labels,
+            registry=registry,
+        )
+
     def update(self, metrics: SystemMetrics) -> None:
         """Update Prometheus metrics with the latest system measurements."""
         self.cpu_usage.set(metrics.cpu_percent)
@@ -142,7 +156,7 @@ class PrometheusExporter:
         self.uptime.set(metrics.uptime_seconds)
 
     def update_http_probe(self, target: str, result: ProbeResult) -> None:
-        """Publish one HTTP probe result using a non-sensitive target identifier."""
+        """Publish HTTP and optional TLS results using a non-sensitive target ID."""
         if not target or target != target.strip():
             raise ValueError("Target identifier must be non-empty and trimmed.")
 
@@ -154,10 +168,30 @@ class PrometheusExporter:
         self.http_probe_latency.labels(**labels).set(result.latency_ms / 1000)
         self.http_probe_last_check.labels(**labels).set(result.checked_at.timestamp())
 
+        if result.tls_certificate_check_success is None:
+            self.tls_certificate_check_success.remove(target)
+            self.tls_certificate_expiry.remove(target)
+        else:
+            self.tls_certificate_check_success.labels(**labels).set(
+                int(result.tls_certificate_check_success)
+            )
+
+            if (
+                result.tls_certificate_check_success
+                and result.tls_certificate_expiry is not None
+            ):
+                self.tls_certificate_expiry.labels(**labels).set(
+                    result.tls_certificate_expiry.timestamp()
+                )
+            else:
+                self.tls_certificate_expiry.remove(target)
+
     def remove_http_probe(self, target: str) -> None:
-        """Remove all HTTP probe metrics associated with one target."""
+        """Remove all HTTP and TLS metrics associated with one target."""
         self.http_probe_up.remove(target)
         self.http_probe_reachable.remove(target)
         self.http_probe_status_code.remove(target)
         self.http_probe_latency.remove(target)
         self.http_probe_last_check.remove(target)
+        self.tls_certificate_check_success.remove(target)
+        self.tls_certificate_expiry.remove(target)
