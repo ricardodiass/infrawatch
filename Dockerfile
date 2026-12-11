@@ -13,7 +13,8 @@ COPY agent ./agent
 RUN python -m pip install --no-cache-dir . \
     && groupadd --system infrawatch \
     && useradd --system --gid infrawatch --home-dir /nonexistent \
-        --shell /usr/sbin/nologin infrawatch
+        --shell /usr/sbin/nologin infrawatch \
+    && chmod -R a+rX /opt/infrawatch
 
 USER 10001:10001
 
