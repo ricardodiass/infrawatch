@@ -108,9 +108,7 @@ def test_services_are_unavailable_without_configured_api_key(client):
     response = client("GET", "/services", api_key_configured=False)
 
     assert response.status_code == 503
-    assert response.json() == {
-        "detail": "API authentication is not configured."
-    }
+    assert response.json() == {"detail": "API authentication is not configured."}
 
 
 def test_create_and_get_service(client):
