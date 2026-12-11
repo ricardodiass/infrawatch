@@ -29,10 +29,7 @@ class Settings(BaseSettings):
 
         if raw_key and (
             len(raw_key) != 64
-            or any(
-                character not in "0123456789abcdefABCDEF"
-                for character in raw_key
-            )
+            or any(character not in "0123456789abcdefABCDEF" for character in raw_key)
         ):
             raise ValueError(
                 "API_KEY must be a 64-character hexadecimal string. "
