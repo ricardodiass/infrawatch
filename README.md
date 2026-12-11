@@ -10,6 +10,12 @@ O projeto integra FastAPI, PostgreSQL, Prometheus, Grafana e Alertmanager para c
 
 As capturas abaixo mostram o InfraWatch em execução no ambiente local de desenvolvimento.
 
+### Interface web do agente
+
+![Painel web do agente InfraWatch](docs/screenshots/infrawatch-agent-dashboard.webp)
+
+*Interface local do agente com indicadores de CPU, memória, armazenamento, uptime, disponibilidade HTTP, latência e vencimento do certificado TLS.*
+
 ### InfraWatch — Visão Geral
 
 ![Dashboard InfraWatch - Visão Geral](docs/screenshots/infrawatch-overview.webp)
