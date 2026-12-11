@@ -3,8 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import socket
-from datetime import datetime, timezone
-from functools import partial
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -93,7 +92,7 @@ def build_status_snapshot(registry: CollectorRegistry) -> dict[str, Any]:
 
     return {
         "hostname": socket.gethostname(),
-        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(UTC).isoformat(),
         "system": {
             "cpu_usage_percent": first_value("infrawatch_cpu_usage_percent"),
             "memory": memory,
