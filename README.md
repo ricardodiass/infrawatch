@@ -230,6 +230,16 @@ O Alertmanager encaminha notificações de disparo e resolução para o Discord.
 
 Os containers utilizam volumes persistentes próprios. As interfaces de monitoramento ficam restritas ao acesso local.
 
+## Teste de alerta ponta a ponta
+
+Com Prometheus, Alertmanager e Discord configurados e em execução, execute:
+
+    bash scripts/test_alert_pipeline.sh
+
+O script cria uma regra temporária que dispara um alerta sintético, valida o estado `firing` no Prometheus e confirma o recebimento pelo Alertmanager. Em seguida, aguarda o envio da notificação ao Discord e solicita confirmação manual.
+
+Ao finalizar, remove a regra temporária e reinicia somente o Prometheus para restaurar a configuração normal. A limpeza também é executada em caso de erro ou interrupção por Ctrl+C.
+
 ## Testes e qualidade
 
 Execute os testes:
