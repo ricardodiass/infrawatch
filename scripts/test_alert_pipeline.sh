@@ -8,7 +8,6 @@ PROMETHEUS_URL="${PROMETHEUS_URL:-http://127.0.0.1:9091}"
 ALERTMANAGER_URL="${ALERTMANAGER_URL:-http://127.0.0.1:9094}"
 RULE_FILE="monitoring/alerts/infrawatch-pipeline-test.yml"
 RULE_CONTAINER_PATH="/etc/prometheus/alerts/infrawatch-pipeline-test.yml"
-ALERT_NAME="InfraWatchPrometheusPipelineTest"
 RULE_CREATED=0
 
 fail() {
