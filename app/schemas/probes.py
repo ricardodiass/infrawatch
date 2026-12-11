@@ -20,6 +20,8 @@ class ProbeResult(BaseModel):
     latency_ms: float = Field(ge=0)
     checked_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     error: ProbeErrorKind | None = None
+    tls_certificate_check_success: bool | None = None
+    tls_certificate_expiry: datetime | None = None
 
     @computed_field
     @property
