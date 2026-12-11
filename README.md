@@ -80,7 +80,7 @@ Gere e grave uma chave forte diretamente no `.env` (o valor não será exibido n
 
     API_KEY="$(openssl rand -hex 32)"
     sed -i '/^API_KEY=/d' .env
-    printf 'API_KEY=%s\\n' "$API_KEY" >> .env
+    printf 'API_KEY=%s\n' "$API_KEY" >> .env
     unset API_KEY
 
 Não utilize os valores fictícios do arquivo de exemplo. Não compartilhe nem versione a chave gerada.
