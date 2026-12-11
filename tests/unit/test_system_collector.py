@@ -120,7 +120,6 @@ def test_collect_system_metrics_ignores_snap_disks(monkeypatch):
     assert metrics.disks[0].mountpoint == "/"
 
 
-
 def test_collect_system_metrics_uses_host_mounts_when_configured(monkeypatch):
     partitions = [
         SimpleNamespace(
