@@ -5,9 +5,9 @@ from threading import Thread
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-import pytest
 from prometheus_client import CollectorRegistry
 from pydantic import SecretStr
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -157,7 +157,9 @@ def test_dashboard_forwards_service_creation_to_api_without_exposing_api_key():
                     "name": self.server.received_payload["name"],
                     "url": self.server.received_payload["url"],
                     "is_active": True,
-                    "interval_seconds": self.server.received_payload["interval_seconds"],
+                    "interval_seconds": (
+                        self.server.received_payload["interval_seconds"]
+                    ),
                 }
             ).encode("utf-8")
             self.send_response(201)
