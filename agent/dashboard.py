@@ -219,7 +219,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if self.settings is None:
             self._send(
                 503,
-                b'{"detail":"Configuração da API indisponível."}',
+                '{"detail":"Configuração da API indisponível."}'.encode("utf-8"),
                 "application/json; charset=utf-8",
             )
             return
@@ -228,7 +228,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if not api_key:
             self._send(
                 503,
-                b'{"detail":"API Key não configurada no .env."}',
+                '{"detail":"API Key não configurada no .env."}'.encode("utf-8"),
                 "application/json; charset=utf-8",
             )
             return
@@ -241,7 +241,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if content_length < 1:
             self._send(
                 400,
-                b'{"detail":"Corpo da requisição vazio ou inválido."}',
+                '{"detail":"Corpo da requisição vazio ou inválido."}'.encode("utf-8"),
                 "application/json; charset=utf-8",
             )
             return
@@ -249,7 +249,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if content_length > 16_384:
             self._send(
                 413,
-                b'{"detail":"Requisição muito grande."}',
+                '{"detail":"Requisição muito grande."}'.encode("utf-8"),
                 "application/json; charset=utf-8",
             )
             return
@@ -264,7 +264,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if not isinstance(payload, dict):
             self._send(
                 400,
-                b'{"detail":"Envie os dados do serviço em formato JSON."}',
+                '{"detail":"Envie os dados do serviço em formato JSON."}'.encode("utf-8"),
                 "application/json; charset=utf-8",
             )
             return
