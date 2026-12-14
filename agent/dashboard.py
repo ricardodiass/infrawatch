@@ -264,7 +264,9 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if not isinstance(payload, dict):
             self._send(
                 400,
-                '{"detail":"Envie os dados do serviço em formato JSON."}'.encode("utf-8"),
+                '{"detail":"Envie os dados do serviço em formato JSON."}'.encode(
+                    "utf-8"
+                ),
                 "application/json; charset=utf-8",
             )
             return
