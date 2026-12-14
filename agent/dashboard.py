@@ -28,10 +28,14 @@ SessionFactory = Callable[[], Session]
 
 def _load_service_metadata(
     session_factory: SessionFactory | None,
-) -> dict[str, dict[str, Any]]:
-    """Load display metadata for active and paused services."""
+) -> dict[str, dict[str, Any]] | None:
+    """Load display metadata for active and paused services.
+
+    Return None when database metadata is unavailable so metric-only fallback
+    remains possible; an empty mapping means the database has no services.
+    """
     if session_factory is None:
-        return {}
+        return None
 
     try:
         with session_factory() as db:
@@ -50,7 +54,7 @@ def _load_service_metadata(
         }
     except SQLAlchemyError:
         logger.exception("Unable to load monitored service metadata for dashboard.")
-        return {}
+        return None
 
 
 def build_status_snapshot(
@@ -104,9 +108,10 @@ def build_status_snapshot(
             )
             disk[field] = float(sample.value)
 
+    service_metadata = _load_service_metadata(session_factory)
     services_by_target: dict[str, dict[str, Any]] = {
         target: {"target": target, **metadata}
-        for target, metadata in _load_service_metadata(session_factory).items()
+        for target, metadata in (service_metadata or {}).items()
     }
     service_metrics = {
         "infrawatch_http_probe_up": "healthy",
@@ -121,6 +126,8 @@ def build_status_snapshot(
     for metric_name, field in service_metrics.items():
         for sample in rows(metric_name):
             target = sample.labels.get("target", "unknown")
+            if service_metadata is not None and target not in services_by_target:
+                continue
             service = services_by_target.setdefault(target, {"target": target})
             if service.get("is_active") is False:
                 continue
