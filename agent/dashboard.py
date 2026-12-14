@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import socket
+from collections.abc import Callable
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -11,13 +12,50 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.models import MonitoredService
 
 logger = logging.getLogger(__name__)
 DASHBOARD_FILE = Path(__file__).with_name("dashboard.html")
+SessionFactory = Callable[[], Session]
 
 
-def build_status_snapshot(registry: CollectorRegistry) -> dict[str, Any]:
-    """Translate the latest exporter samples into a human-readable JSON snapshot."""
+def _load_active_service_metadata(
+    session_factory: SessionFactory | None,
+) -> dict[str, dict[str, Any]]:
+    """Load display metadata for active services without exposing it as metrics."""
+    if session_factory is None:
+        return {}
+
+    try:
+        with session_factory() as db:
+            services = db.scalars(
+                select(MonitoredService)
+                .where(MonitoredService.is_active.is_(True))
+                .order_by(MonitoredService.id)
+            ).all()
+
+        return {
+            str(service.id): {
+                "name": service.name,
+                "url": service.url,
+                "interval_seconds": service.interval_seconds,
+            }
+            for service in services
+        }
+    except SQLAlchemyError:
+        logger.exception("Unable to load monitored service metadata for dashboard.")
+        return {}
+
+
+def build_status_snapshot(
+    registry: CollectorRegistry,
+    session_factory: SessionFactory | None = None,
+) -> dict[str, Any]:
+    """Translate exporter samples and service metadata into a status snapshot."""
     samples: dict[str, list[Any]] = {}
 
     for family in registry.collect():
@@ -64,7 +102,10 @@ def build_status_snapshot(registry: CollectorRegistry) -> dict[str, Any]:
             )
             disk[field] = float(sample.value)
 
-    services_by_target: dict[str, dict[str, Any]] = {}
+    services_by_target: dict[str, dict[str, Any]] = {
+        target: {"target": target, **metadata}
+        for target, metadata in _load_active_service_metadata(session_factory).items()
+    }
     service_metrics = {
         "infrawatch_http_probe_up": "healthy",
         "infrawatch_http_probe_reachable": "reachable",
@@ -114,6 +155,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
 
     registry: CollectorRegistry
     dashboard_html: bytes
+    session_factory: SessionFactory | None = None
     protocol_version = "HTTP/1.1"
     server_version = "InfraWatch"
     sys_version = ""
@@ -127,7 +169,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/status":
             payload = json.dumps(
-                build_status_snapshot(self.registry),
+                build_status_snapshot(self.registry, self.session_factory),
                 ensure_ascii=False,
                 allow_nan=False,
             ).encode("utf-8")
@@ -184,6 +226,7 @@ def start_dashboard_server(
     host: str,
     port: int,
     registry: CollectorRegistry,
+    session_factory: SessionFactory | None = None,
 ) -> tuple[DashboardHTTPServer, Thread]:
     """Start the dashboard and Prometheus endpoints on the same local port."""
     dashboard_html = DASHBOARD_FILE.read_bytes()
@@ -193,6 +236,7 @@ def start_dashboard_server(
         {
             "registry": registry,
             "dashboard_html": dashboard_html,
+            "session_factory": session_factory,
         },
     )
     server = DashboardHTTPServer((host, port), handler)
