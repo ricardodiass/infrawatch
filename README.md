@@ -270,6 +270,18 @@ O agente disponibiliza uma interface visual local com indicadores resumidos:
 
 A página apresenta CPU, memória, armazenamento, uptime, disponibilidade HTTP, latência e acompanhamento de vencimento TLS. Os dados são atualizados automaticamente. O endpoint JSON usado pela página fica em `/api/status`.
 
+### Cadastro de serviços pela interface
+
+Com a API FastAPI e o agente em execução, abra o painel local em `http://127.0.0.1:9100/`. Na seção **Adicionar site para monitoramento**, informe:
+
+- Nome para identificar o serviço no painel.
+- URL HTTP ou HTTPS completa.
+- Intervalo de verificação (1, 5, 10 ou 30 minutos; ou 1 hora).
+
+Clique em **Adicionar monitoramento**. O serviço aparece na lista após o cadastro; o estado de disponibilidade e as métricas são preenchidos na primeira verificação. A interface encaminha a solicitação para a API local usando a chave configurada em `API_KEY`; a chave não é enviada ao navegador nem armazenada no HTML.
+
+O hostname informado precisa estar listado em `MONITOR_ALLOWED_HOSTS`. A API FastAPI deve permanecer em execução na porta configurada em `API_PORT`; caso contrário, o painel informa que não conseguiu concluir o cadastro.
+
 O endpoint técnico do Prometheus permanece disponível, sem alteração de formato, em:
 
     http://127.0.0.1:9100/metrics

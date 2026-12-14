@@ -92,6 +92,31 @@
     .neutral { color: #60718a; background: #edf2f8; }
     .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .service-card { padding: 19px; }
+    .form-panel { margin-bottom: 20px; }
+    .form-grid {
+      display: grid; grid-template-columns: 1.1fr 2fr .9fr; gap: 13px;
+      align-items: end;
+    }
+    .form-field { display: grid; gap: 7px; min-width: 0; }
+    .form-field label { color: var(--text); font-size: 12px; font-weight: 700; }
+    .form-field input, .form-field select {
+      width: 100%; min-height: 42px; border: 1px solid #d8e0eb; border-radius: 9px;
+      background: #fff; color: var(--text); padding: 10px 11px; font: inherit; font-size: 13px;
+    }
+    .form-field input:focus, .form-field select:focus {
+      outline: 3px solid rgba(57, 120, 213, .15); border-color: var(--blue);
+    }
+    .form-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 14px; margin-top: 14px; flex-wrap: wrap;
+    }
+    .form-hint { color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .form-submit { border: 0; background: var(--blue); color: #fff; }
+    .form-submit:hover { background: #2866bd; border-color: #2866bd; color: #fff; }
+    .form-submit:disabled { opacity: .65; cursor: wait; }
+    .form-message { min-height: 18px; margin-top: 10px; font-size: 12px; }
+    .form-message.success { color: var(--green); background: transparent; }
+    .form-message.error { color: var(--red); background: transparent; }
     .service-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     .service-name { font-size: 14px; font-weight: 750; }
     .service-id { color: var(--muted); font-size: 11px; margin-top: 4px; overflow-wrap: anywhere; }
@@ -123,6 +148,9 @@
       .page-heading { display: block; }
       .heading-actions { margin-top: 16px; justify-content: space-between; }
       .service-grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .form-footer { align-items: stretch; }
+      .form-submit { width: 100%; }
       .service-stats { gap: 7px; }
       .metric-value { font-size: 25px; }
     }
@@ -201,6 +229,45 @@
     </section>
 
     <section id="servicos" aria-labelledby="services-title">
+      <div class="card panel form-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Adicionar site para monitoramento</h2>
+            <p>Cadastre um endereço HTTP ou HTTPS para acompanhar disponibilidade, latência e certificado TLS.</p>
+          </div>
+        </div>
+        <form id="service-form">
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="service-name">Nome do serviço</label>
+              <input id="service-name" name="name" type="text" maxlength="120"
+                placeholder="Ex.: Portal ITI" autocomplete="off" required>
+            </div>
+            <div class="form-field">
+              <label for="service-url">Endereço do site</label>
+              <input id="service-url" name="url" type="url"
+                placeholder="https://www.exemplo.com.br" autocomplete="url" required>
+            </div>
+            <div class="form-field">
+              <label for="service-interval">Intervalo de verificação</label>
+              <select id="service-interval" name="interval_seconds">
+                <option value="60">A cada 1 minuto</option>
+                <option value="300" selected>A cada 5 minutos</option>
+                <option value="600">A cada 10 minutos</option>
+                <option value="1800">A cada 30 minutos</option>
+                <option value="3600">A cada 1 hora</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-footer">
+            <span class="form-hint">O domínio precisa estar autorizado em MONITOR_ALLOWED_HOSTS no arquivo .env.<br>
+              A API FastAPI deve estar em execução para concluir o cadastro.</span>
+            <button class="button form-submit" id="submit-service" type="submit">Adicionar monitoramento</button>
+          </div>
+          <div class="form-message" id="service-form-message" role="status" aria-live="polite"></div>
+        </form>
+      </div>
+
       <div class="section-title">
         <h2 id="services-title">Serviços monitorados</h2>
         <span class="section-note" id="service-count">Aguardando verificações</span>
@@ -380,6 +447,57 @@
       const title = down || resourceAlert ? "Atenção necessária" : "Agente respondendo";
       document.title = "InfraWatch | " + title;
     }
+    function serviceFormMessage(message, type = "") {
+      const node = byId("service-form-message");
+      node.textContent = message;
+      node.className = "form-message" + (type ? " " + type : "");
+    }
+    function apiErrorMessage(data) {
+      const detail = data && data.detail;
+      if (typeof detail === "string") return detail;
+      if (Array.isArray(detail)) {
+        return detail.map((item) => {
+          const field = Array.isArray(item.loc) ? item.loc.slice(1).join(".") : "";
+          return (field ? field + ": " : "") + (item.msg || "Valor inválido");
+        }).join(" · ");
+      }
+      return "Não foi possível cadastrar o serviço.";
+    }
+    byId("service-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = byId("submit-service");
+      button.disabled = true;
+      button.textContent = "Cadastrando…";
+      serviceFormMessage("Enviando cadastro…");
+
+      const payload = {
+        name: byId("service-name").value.trim(),
+        url: byId("service-url").value.trim(),
+        is_active: true,
+        interval_seconds: Number(byId("service-interval").value)
+      };
+
+      try {
+        const response = await fetch("/api/services", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(apiErrorMessage(data));
+
+        byId("service-form").reset();
+        byId("service-interval").value = "300";
+        serviceFormMessage("Serviço cadastrado! A primeira verificação será exibida em instantes.", "success");
+        await refresh();
+      } catch (error) {
+        serviceFormMessage(error.message || "Falha ao cadastrar o serviço.", "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Adicionar monitoramento";
+      }
+    });
+
     async function refresh() {
       const button = byId("refresh");
       button.disabled = true;

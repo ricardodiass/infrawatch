@@ -27,6 +27,7 @@ def run_agent() -> None:
         port=settings.metrics_port,
         registry=registry,
         session_factory=session_factory,
+        settings=settings,
     )
 
     stop_event = Event()

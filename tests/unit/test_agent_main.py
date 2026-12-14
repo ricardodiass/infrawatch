@@ -104,6 +104,7 @@ def test_run_agent_updates_metrics_and_shuts_down(monkeypatch):
         "port": 9100,
         "registry": registry,
         "session_factory": session_factory,
+        "settings": expected_settings,
     }
     assert len(monitor_threads) == 1
     assert events.count("update") == 2

@@ -1,8 +1,13 @@
 import json
 from datetime import UTC, datetime
-from urllib.request import urlopen
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
+import pytest
 from prometheus_client import CollectorRegistry
+from pydantic import SecretStr
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -10,6 +15,7 @@ from agent.collectors.system import DiskMetrics, MemoryMetrics, SystemMetrics
 from agent.dashboard import build_status_snapshot, start_dashboard_server
 from agent.prometheus import PrometheusExporter
 from app.core.database import Base
+from app.core.settings import Settings
 from app.models import MonitoredService
 from app.schemas.probes import ProbeResult
 
@@ -140,6 +146,97 @@ def test_status_snapshot_includes_names_for_active_services():
     engine.dispose()
 
 
+def test_dashboard_forwards_service_creation_to_api_without_exposing_api_key():
+    class RecordingAPIHandler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.server.received_api_key = self.headers.get("X-API-Key")
+            content_length = int(self.headers.get("Content-Length", "0"))
+            self.server.received_payload = json.loads(self.rfile.read(content_length))
+            response = json.dumps(
+                {
+                    "id": 3,
+                    "name": self.server.received_payload["name"],
+                    "url": self.server.received_payload["url"],
+                    "is_active": True,
+                    "interval_seconds": self.server.received_payload[
+                        "interval_seconds"
+                    ],
+                }
+            ).encode("utf-8")
+            self.send_response(201)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(response)))
+            self.end_headers()
+            self.wfile.write(response)
+
+        def log_message(self, message, *args):
+            return
+
+    api_server = ThreadingHTTPServer(("127.0.0.1", 0), RecordingAPIHandler)
+    api_thread = Thread(target=api_server.serve_forever, daemon=True)
+    api_thread.start()
+
+    settings = Settings(
+        _env_file=None,
+        api_port=api_server.server_port,
+        api_key=SecretStr("a" * 64),
+    )
+    dashboard, dashboard_thread = start_dashboard_server(
+        host="127.0.0.1",
+        port=0,
+        registry=CollectorRegistry(),
+        settings=settings,
+    )
+    dashboard_url = f"http://127.0.0.1:{dashboard.server_port}"
+    payload = {
+        "name": "Portal de teste",
+        "url": "https://example.com",
+        "is_active": True,
+        "interval_seconds": 300,
+    }
+
+    try:
+        request = Request(
+            dashboard_url + "/api/services",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Origin": dashboard_url,
+            },
+            method="POST",
+        )
+
+        with urlopen(request, timeout=2) as response:
+            result = json.loads(response.read())
+            assert response.status == 201
+            assert result["name"] == "Portal de teste"
+
+        assert api_server.received_api_key == "a" * 64
+        assert api_server.received_payload == payload
+
+        malicious_request = Request(
+            dashboard_url + "/api/services",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Origin": f"http://attacker.example:{dashboard.server_port}",
+            },
+            method="POST",
+        )
+        with pytest.raises(HTTPError) as error:
+            urlopen(malicious_request, timeout=2)
+
+        assert error.value.code == 403
+        assert api_server.received_payload == payload
+    finally:
+        dashboard.shutdown()
+        dashboard.server_close()
+        dashboard_thread.join(timeout=2)
+        api_server.shutdown()
+        api_server.server_close()
+        api_thread.join(timeout=2)
+
+
 def test_dashboard_serves_html_json_and_prometheus_metrics():
     registry = CollectorRegistry()
     exporter = PrometheusExporter(registry)
@@ -169,6 +266,8 @@ def test_dashboard_serves_html_json_and_prometheus_metrics():
             page = response.read().decode("utf-8")
             assert response.status == 200
             assert "Visão geral da infraestrutura" in page
+            assert 'id="service-form"' in page
+            assert "Adicionar site para monitoramento" in page
 
         with urlopen(base_url + "/api/status", timeout=2) as response:
             payload = json.loads(response.read())
