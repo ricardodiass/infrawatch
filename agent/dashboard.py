@@ -26,19 +26,17 @@ DASHBOARD_FILE = Path(__file__).with_name("dashboard.html")
 SessionFactory = Callable[[], Session]
 
 
-def _load_active_service_metadata(
+def _load_service_metadata(
     session_factory: SessionFactory | None,
 ) -> dict[str, dict[str, Any]]:
-    """Load display metadata for active services without exposing it as metrics."""
+    """Load display metadata for active and paused services."""
     if session_factory is None:
         return {}
 
     try:
         with session_factory() as db:
             services = db.scalars(
-                select(MonitoredService)
-                .where(MonitoredService.is_active.is_(True))
-                .order_by(MonitoredService.id)
+                select(MonitoredService).order_by(MonitoredService.id)
             ).all()
 
         return {
@@ -46,6 +44,7 @@ def _load_active_service_metadata(
                 "name": service.name,
                 "url": service.url,
                 "interval_seconds": service.interval_seconds,
+                "is_active": service.is_active,
             }
             for service in services
         }
@@ -107,7 +106,7 @@ def build_status_snapshot(
 
     services_by_target: dict[str, dict[str, Any]] = {
         target: {"target": target, **metadata}
-        for target, metadata in _load_active_service_metadata(session_factory).items()
+        for target, metadata in _load_service_metadata(session_factory).items()
     }
     service_metrics = {
         "infrawatch_http_probe_up": "healthy",
@@ -123,6 +122,8 @@ def build_status_snapshot(
         for sample in rows(metric_name):
             target = sample.labels.get("target", "unknown")
             service = services_by_target.setdefault(target, {"target": target})
+            if service.get("is_active") is False:
+                continue
             value = float(sample.value)
 
             if field in {"healthy", "reachable", "tls_check_success"}:
@@ -199,8 +200,37 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self) -> None:
-        """Forward local dashboard service creation to the authenticated API."""
-        if urlsplit(self.path).path != "/api/services":
+        self._proxy_service_request("POST")
+
+    def do_PATCH(self) -> None:
+        self._proxy_service_request("PATCH")
+
+    def do_DELETE(self) -> None:
+        self._proxy_service_request("DELETE")
+
+    def _proxy_service_request(self, method: str) -> None:
+        """Forward local service management requests to the authenticated API."""
+        path = urlsplit(self.path).path
+        has_body = method in {"POST", "PATCH"}
+
+        if method == "POST" and path == "/api/services":
+            api_path = "/services"
+        elif method in {"PATCH", "DELETE"}:
+            parts = path.split("/")
+            if (
+                len(parts) != 4
+                or parts[:3] != ["", "api", "services"]
+                or not parts[3].isdigit()
+                or int(parts[3]) < 1
+            ):
+                self._send(
+                    404,
+                    b'{"detail":"Not found"}',
+                    "application/json; charset=utf-8",
+                )
+                return
+            api_path = f"/services/{int(parts[3])}"
+        else:
             self._send(
                 404,
                 b'{"detail":"Not found"}',
@@ -233,50 +263,52 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
-        try:
-            content_length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            content_length = 0
+        body = None
+        if has_body:
+            try:
+                content_length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                content_length = 0
 
-        if content_length < 1:
-            self._send(
-                400,
-                '{"detail":"Corpo da requisição vazio ou inválido."}'.encode(),
-                "application/json; charset=utf-8",
-            )
-            return
+            if content_length < 1:
+                self._send(
+                    400,
+                    '{"detail":"Corpo da requisição vazio ou inválido."}'.encode(),
+                    "application/json; charset=utf-8",
+                )
+                return
 
-        if content_length > 16_384:
-            self._send(
-                413,
-                '{"detail":"Requisição muito grande."}'.encode(),
-                "application/json; charset=utf-8",
-            )
-            return
+            if content_length > 16_384:
+                self._send(
+                    413,
+                    '{"detail":"Requisição muito grande."}'.encode(),
+                    "application/json; charset=utf-8",
+                )
+                return
 
-        body = self.rfile.read(content_length)
+            body = self.rfile.read(content_length)
+            try:
+                payload = json.loads(body)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                payload = None
 
-        try:
-            payload = json.loads(body)
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            payload = None
+            if not isinstance(payload, dict):
+                self._send(
+                    400,
+                    '{"detail":"Envie os dados do serviço em formato JSON."}'.encode(),
+                    "application/json; charset=utf-8",
+                )
+                return
 
-        if not isinstance(payload, dict):
-            self._send(
-                400,
-                '{"detail":"Envie os dados do serviço em formato JSON."}'.encode(),
-                "application/json; charset=utf-8",
-            )
-            return
+        api_headers = {"X-API-Key": api_key}
+        if body is not None:
+            api_headers["Content-Type"] = "application/json"
 
         api_request = Request(
-            url=f"http://127.0.0.1:{self.settings.api_port}/services",
+            url=f"http://127.0.0.1:{self.settings.api_port}{api_path}",
             data=body,
-            headers={
-                "Content-Type": "application/json",
-                "X-API-Key": api_key,
-            },
-            method="POST",
+            headers=api_headers,
+            method=method,
         )
 
         try:
