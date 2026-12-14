@@ -278,7 +278,7 @@ Com a API FastAPI e o agente em execução, abra o painel local em `http://127.0
 - URL HTTP ou HTTPS completa.
 - Intervalo de verificação (1, 5, 10 ou 30 minutos; ou 1 hora).
 
-Clique em **Adicionar monitoramento**. O novo serviço aparece na lista após o cadastro e a primeira coleta. A interface encaminha a solicitação para a API local usando a chave configurada em `API_KEY`; a chave não é enviada ao navegador nem armazenada no HTML.
+Clique em **Adicionar monitoramento**. O serviço aparece na lista após o cadastro; o estado de disponibilidade e as métricas são preenchidos na primeira verificação. A interface encaminha a solicitação para a API local usando a chave configurada em `API_KEY`; a chave não é enviada ao navegador nem armazenada no HTML.
 
 O hostname informado precisa estar listado em `MONITOR_ALLOWED_HOSTS`. A API FastAPI deve permanecer em execução na porta configurada em `API_PORT`; caso contrário, o painel informa que não conseguiu concluir o cadastro.
 
