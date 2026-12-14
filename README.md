@@ -39,7 +39,7 @@ As capturas abaixo mostram o InfraWatch em execução no ambiente local de desen
 
 - Coleta de CPU, memória RAM, armazenamento e uptime.
 - Inventário de serviços monitorados.
-- Interface web local para visualizar o estado do agente e cadastrar serviços sem expor a API Key ao navegador.
+- Interface web local para visualizar o agente, cadastrar serviços, pausar, reativar e excluir monitoramentos sem expor a API Key ao navegador.
 - API REST para cadastro, consulta, atualização e exclusão.
 - Autenticação da API por chave (API Key).
 - Monitoramento HTTP/HTTPS com intervalos individuais.
@@ -281,7 +281,15 @@ Com a API FastAPI e o agente em execução, abra o painel local em `http://127.0
 
 Clique em **Adicionar monitoramento**. O serviço aparece na lista após o cadastro; o estado de disponibilidade e as métricas são preenchidos na primeira verificação. A interface encaminha a solicitação para a API local usando a chave configurada em `API_KEY`; a chave não é enviada ao navegador nem armazenada no HTML.
 
-O hostname informado precisa estar listado em `MONITOR_ALLOWED_HOSTS`. A API FastAPI deve permanecer em execução na porta configurada em `API_PORT`; caso contrário, o painel informa que não conseguiu concluir o cadastro.
+Na lista de serviços, cada cartão também permite:
+
+- **Pausar:** desativa as verificações sem remover o cadastro.
+- **Reativar:** volta a incluir o serviço nos ciclos de monitoramento.
+- **Excluir:** remove permanentemente o cadastro após uma confirmação.
+
+As ações são enviadas à API local pelo agente, com validação de origem e chave de API mantida no servidor. A lista é atualizada após cada operação.
+
+O hostname informado precisa estar listado em `MONITOR_ALLOWED_HOSTS`. A API FastAPI deve permanecer em execução na porta configurada em `API_PORT`; caso contrário, o painel informa que não conseguiu concluir a operação.
 
 O endpoint técnico do Prometheus permanece disponível, sem alteração de formato, em:
 
