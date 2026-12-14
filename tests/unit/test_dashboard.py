@@ -5,9 +5,10 @@ from threading import Thread
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+import pytest
+
 from prometheus_client import CollectorRegistry
 from pydantic import SecretStr
-import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -18,6 +19,7 @@ from app.core.database import Base
 from app.core.settings import Settings
 from app.models import MonitoredService
 from app.schemas.probes import ProbeResult
+
 
 def test_status_snapshot_translates_system_http_and_tls_metrics():
     registry = CollectorRegistry()
