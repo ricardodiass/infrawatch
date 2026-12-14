@@ -159,9 +159,9 @@ def test_dashboard_forwards_service_creation_to_api_without_exposing_api_key():
                     "name": self.server.received_payload["name"],
                     "url": self.server.received_payload["url"],
                     "is_active": True,
-                    "interval_seconds": (
-                        self.server.received_payload["interval_seconds"]
-                    ),
+                    "interval_seconds": self.server.received_payload[
+                        "interval_seconds"
+                    ],
                 }
             ).encode("utf-8")
             self.send_response(201)
