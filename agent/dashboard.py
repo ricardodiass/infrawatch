@@ -211,7 +211,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if not self._is_local_same_origin_request():
             self._send(
                 403,
-                b'{"detail":"Solicitação local não autorizada."}',
+                '{"detail":"Solicitação local não autorizada."}'.encode("utf-8"),
                 "application/json; charset=utf-8",
             )
             return
