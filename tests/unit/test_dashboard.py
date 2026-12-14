@@ -141,6 +141,14 @@ def test_status_snapshot_includes_active_and_paused_services():
             latency_ms=125.0,
         ),
     )
+    exporter.update_http_probe(
+        "999",
+        ProbeResult(
+            reachable=True,
+            status_code=200,
+            latency_ms=50.0,
+        ),
+    )
 
     snapshot = build_status_snapshot(registry, session_factory)
 
