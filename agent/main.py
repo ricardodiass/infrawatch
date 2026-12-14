@@ -20,17 +20,19 @@ def run_agent() -> None:
     exporter = PrometheusExporter(registry)
 
     exporter.update(collect_system_metrics())
+    session_factory = get_session_factory()
 
     server, server_thread = start_dashboard_server(
         host=settings.metrics_host,
         port=settings.metrics_port,
         registry=registry,
+        session_factory=session_factory,
     )
 
     stop_event = Event()
 
     scheduler = HTTPMonitorScheduler(
-        session_factory=get_session_factory(),
+        session_factory=session_factory,
         exporter=exporter,
         settings=settings,
     )
