@@ -39,6 +39,7 @@ As capturas abaixo mostram o InfraWatch em execução no ambiente local de desen
 
 - Coleta de CPU, memória RAM, armazenamento e uptime.
 - Inventário de serviços monitorados.
+- Interface web local para visualizar o estado do agente e cadastrar serviços sem expor a API Key ao navegador.
 - API REST para cadastro, consulta, atualização e exclusão.
 - Autenticação da API por chave (API Key).
 - Monitoramento HTTP/HTTPS com intervalos individuais.
