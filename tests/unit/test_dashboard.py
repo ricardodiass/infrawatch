@@ -6,7 +6,6 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import pytest
-
 from prometheus_client import CollectorRegistry
 from pydantic import SecretStr
 from sqlalchemy import create_engine
