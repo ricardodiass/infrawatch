@@ -92,6 +92,15 @@
     .neutral { color: #60718a; background: #edf2f8; }
     .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .service-card { padding: 19px; }
+    .service-actions {
+      display: flex; justify-content: flex-end; align-items: center;
+      gap: 8px; flex-wrap: wrap; margin-top: 15px;
+      padding-top: 13px; border-top: 1px solid var(--line);
+    }
+    .service-action-button { font-size: 11px; padding: 8px 10px; }
+    .service-action-button:disabled { opacity: .6; cursor: wait; }
+    .service-action-danger { color: var(--red); border-color: #f0c9cd; }
+    .service-action-danger:hover { color: #a52d38; border-color: #d98e95; background: var(--red-bg); }
     .form-panel { margin-bottom: 20px; }
     .form-grid {
       display: grid; grid-template-columns: 1.1fr 2fr .9fr; gap: 13px;
@@ -272,6 +281,7 @@
         <h2 id="services-title">Serviços monitorados</h2>
         <span class="section-note" id="service-count">Aguardando verificações</span>
       </div>
+      <div class="form-message" id="service-action-message" role="status" aria-live="polite"></div>
       <div id="services" class="grid service-grid">
         <div class="empty">As verificações aparecerão aqui quando o agente concluir o primeiro ciclo.</div>
       </div>
@@ -361,6 +371,9 @@
       }
     }
     function tlsStatus(service) {
+      if (service.is_active === false) {
+        return { text: "Pausado", tone: "neutral", detail: "As verificações deste serviço estão pausadas." };
+      }
       if (service.tls_check_success === false) {
         return { text: "Não foi possível inspecionar", tone: "warning-pill", detail: "A inspeção do certificado falhou nesta verificação." };
       }
@@ -399,11 +412,14 @@
           element("div", "service-name", service.name || "Serviço #" + service.target),
           element("div", "service-id", "Identificador interno #" + service.target)
         );
-        const health = service.healthy === true
-          ? pill("Disponível", "success")
-          : service.healthy === false
-            ? pill("Indisponível", "critical-pill")
-            : pill("Aguardando dados", "neutral");
+        const isActive = service.is_active !== false;
+        const health = !isActive
+          ? pill("Pausado", "neutral")
+          : service.healthy === true
+            ? pill("Disponível", "success")
+            : service.healthy === false
+              ? pill("Indisponível", "critical-pill")
+              : pill("Aguardando dados", "neutral");
         header.append(identity, health);
 
         const stats = element("div", "service-stats");
@@ -423,7 +439,40 @@
         const tlsCopy = element("div", "tls-copy");
         tlsCopy.append(element("small", "", "CERTIFICADO TLS"), element("strong", "", tls.detail));
         tlsBox.append(tlsCopy, pill(tls.text, tls.tone));
-        card.append(header, stats, tlsBox);
+        const actions = element("div", "service-actions");
+        const serviceId = Number(service.target);
+        if (Number.isSafeInteger(serviceId) && serviceId > 0) {
+          const toggleButton = element(
+            "button",
+            "button service-action-button",
+            isActive ? "Pausar" : "Reativar"
+          );
+          toggleButton.type = "button";
+          toggleButton.addEventListener("click", () => manageService(
+            serviceId,
+            service.name || "Serviço #" + serviceId,
+            "PATCH",
+            { is_active: !isActive },
+            toggleButton
+          ));
+
+          const deleteButton = element(
+            "button",
+            "button service-action-button service-action-danger",
+            "Excluir"
+          );
+          deleteButton.type = "button";
+          deleteButton.addEventListener("click", () => manageService(
+            serviceId,
+            service.name || "Serviço #" + serviceId,
+            "DELETE",
+            null,
+            deleteButton
+          ));
+          actions.append(toggleButton, deleteButton);
+        }
+
+        card.append(header, stats, tlsBox, actions);
         container.append(card);
       }
     }
@@ -452,7 +501,12 @@
       node.textContent = message;
       node.className = "form-message" + (type ? " " + type : "");
     }
-    function apiErrorMessage(data) {
+    function serviceActionMessage(message, type = "") {
+      const node = byId("service-action-message");
+      node.textContent = message;
+      node.className = "form-message" + (type ? " " + type : "");
+    }
+    function apiErrorMessage(data, fallback = "Não foi possível concluir a operação.") {
       const detail = data && data.detail;
       if (typeof detail === "string") return detail;
       if (Array.isArray(detail)) {
@@ -461,7 +515,62 @@
           return (field ? field + ": " : "") + (item.msg || "Valor inválido");
         }).join(" · ");
       }
-      return "Não foi possível cadastrar o serviço.";
+      return fallback;
+    }
+    async function manageService(serviceId, serviceName, method, payload, button) {
+      const id = Number(serviceId);
+      if (!Number.isSafeInteger(id) || id < 1) {
+        serviceActionMessage("Identificador de serviço inválido.", "error");
+        return;
+      }
+
+      if (method === "DELETE") {
+        const confirmed = window.confirm(
+          'Excluir "' + serviceName + '" permanentemente? As verificações deixarão de ser executadas.'
+        );
+        if (!confirmed) return;
+      }
+
+      const originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = method === "DELETE"
+        ? "Excluindo…"
+        : payload.is_active ? "Reativando…" : "Pausando…";
+      serviceActionMessage(
+        method === "DELETE" ? "Excluindo monitoramento…" : "Atualizando monitoramento…"
+      );
+
+      try {
+        const options = { method, headers: {} };
+        if (payload) {
+          options.headers["Content-Type"] = "application/json";
+          options.body = JSON.stringify(payload);
+        }
+        const response = await fetch("/api/services/" + id, options);
+        const data = response.status === 204
+          ? {}
+          : await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(apiErrorMessage(data));
+        }
+
+        if (method === "DELETE") {
+          serviceActionMessage('Monitoramento "' + serviceName + '" excluído.', "success");
+        } else {
+          serviceActionMessage(
+            payload.is_active
+              ? 'Monitoramento "' + serviceName + '" reativado.'
+              : 'Monitoramento "' + serviceName + '" pausado.',
+            "success"
+          );
+        }
+        await refresh();
+      } catch (error) {
+        serviceActionMessage(error.message || "Falha ao atualizar o monitoramento.", "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
     }
     byId("service-form").addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -484,7 +593,9 @@
           body: JSON.stringify(payload)
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(apiErrorMessage(data));
+        if (!response.ok) {
+          throw new Error(apiErrorMessage(data, "Não foi possível cadastrar o serviço."));
+        }
 
         byId("service-form").reset();
         byId("service-interval").value = "300";
