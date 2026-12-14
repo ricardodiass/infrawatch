@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from typing import Any
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -295,7 +295,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 exc.read(),
                 exc.headers.get("Content-Type", "application/json; charset=utf-8"),
             )
-        except (URLError, TimeoutError, OSError):
+        except OSError:
             logger.warning("Dashboard could not reach the local FastAPI service.")
             self._send(
                 503,
