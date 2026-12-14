@@ -91,7 +91,6 @@ def test_status_snapshot_distinguishes_failed_tls_inspection():
     assert "tls_expiry_timestamp" not in service
 
 
-
 def test_status_snapshot_includes_names_for_active_services():
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
