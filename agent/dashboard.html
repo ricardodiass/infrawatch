@@ -328,13 +328,9 @@
         const card = element("article", "card service-card");
         const header = element("div", "service-header");
         const identity = element("div");
-        const serviceDescription = [
-          "ID #" + service.target,
-          service.url || null
-        ].filter(Boolean).join(" · ");
         identity.append(
           element("div", "service-name", service.name || "Serviço #" + service.target),
-          element("div", "service-id", serviceDescription)
+          element("div", "service-id", "Identificador interno #" + service.target)
         );
         const health = service.healthy === true
           ? pill("Disponível", "success")
