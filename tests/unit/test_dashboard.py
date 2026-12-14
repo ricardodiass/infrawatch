@@ -6,20 +6,18 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import pytest
-
 from prometheus_client import CollectorRegistry
+from pydantic import SecretStr
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from pydantic import SecretStr
 
 from agent.collectors.system import DiskMetrics, MemoryMetrics, SystemMetrics
 from agent.dashboard import build_status_snapshot, start_dashboard_server
 from agent.prometheus import PrometheusExporter
 from app.core.database import Base
-from app.models import MonitoredService
 from app.core.settings import Settings
+from app.models import MonitoredService
 from app.schemas.probes import ProbeResult
-
 
 def test_status_snapshot_translates_system_http_and_tls_metrics():
     registry = CollectorRegistry()
@@ -145,7 +143,6 @@ def test_status_snapshot_includes_names_for_active_services():
     assert snapshot["services"][0]["healthy"] is True
 
     engine.dispose()
-
 
 
 def test_dashboard_forwards_service_creation_to_api_without_exposing_api_key():
