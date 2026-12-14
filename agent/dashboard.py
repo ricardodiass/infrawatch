@@ -9,13 +9,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from typing import Any
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.settings import Settings
 from app.models import MonitoredService
 
 logger = logging.getLogger(__name__)
@@ -156,6 +159,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
     registry: CollectorRegistry
     dashboard_html: bytes
     session_factory: SessionFactory | None = None
+    settings: Settings | None = None
     protocol_version = "HTTP/1.1"
     server_version = "InfraWatch"
     sys_version = ""
@@ -194,6 +198,135 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             "application/json; charset=utf-8",
         )
 
+    def do_POST(self) -> None:
+        """Forward local dashboard service creation to the authenticated API."""
+        if urlsplit(self.path).path != "/api/services":
+            self._send(
+                404,
+                b'{"detail":"Not found"}',
+                "application/json; charset=utf-8",
+            )
+            return
+
+        if not self._is_local_same_origin_request():
+            self._send(
+                403,
+                b'{"detail":"Solicitação local não autorizada."}',
+                "application/json; charset=utf-8",
+            )
+            return
+
+        if self.settings is None:
+            self._send(
+                503,
+                b'{"detail":"Configuração da API indisponível."}',
+                "application/json; charset=utf-8",
+            )
+            return
+
+        api_key = self.settings.api_key.get_secret_value()
+        if not api_key:
+            self._send(
+                503,
+                b'{"detail":"API Key não configurada no .env."}',
+                "application/json; charset=utf-8",
+            )
+            return
+
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            content_length = 0
+
+        if content_length < 1:
+            self._send(
+                400,
+                b'{"detail":"Corpo da requisição vazio ou inválido."}',
+                "application/json; charset=utf-8",
+            )
+            return
+
+        if content_length > 16_384:
+            self._send(
+                413,
+                b'{"detail":"Requisição muito grande."}',
+                "application/json; charset=utf-8",
+            )
+            return
+
+        body = self.rfile.read(content_length)
+
+        try:
+            payload = json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            payload = None
+
+        if not isinstance(payload, dict):
+            self._send(
+                400,
+                b'{"detail":"Envie os dados do serviço em formato JSON."}',
+                "application/json; charset=utf-8",
+            )
+            return
+
+        api_request = Request(
+            url=f"http://127.0.0.1:{self.settings.api_port}/services",
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-API-Key": api_key,
+            },
+            method="POST",
+        )
+
+        try:
+            with urlopen(api_request, timeout=8) as response:
+                self._send(
+                    response.status,
+                    response.read(),
+                    response.headers.get(
+                        "Content-Type",
+                        "application/json; charset=utf-8",
+                    ),
+                )
+        except HTTPError as exc:
+            self._send(
+                exc.code,
+                exc.read(),
+                exc.headers.get("Content-Type", "application/json; charset=utf-8"),
+            )
+        except (URLError, TimeoutError, OSError):
+            logger.warning("Dashboard could not reach the local FastAPI service.")
+            self._send(
+                503,
+                (
+                    '{"detail":"API indisponível. Inicie a API FastAPI '
+                    'na porta configurada e tente novamente."}'
+                ).encode("utf-8"),
+                "application/json; charset=utf-8",
+            )
+
+    def _is_local_same_origin_request(self) -> bool:
+        """Reject cross-origin requests to this loopback-only dashboard."""
+        origin = self.headers.get("Origin", "")
+        host = self.headers.get("Host", "")
+
+        if not origin or not host:
+            return False
+
+        try:
+            parsed_origin = urlsplit(origin)
+            origin_port = parsed_origin.port
+        except ValueError:
+            return False
+
+        return (
+            parsed_origin.scheme == "http"
+            and parsed_origin.hostname in {"127.0.0.1", "localhost"}
+            and origin_port == self.server.server_port
+            and host.lower() == parsed_origin.netloc.lower()
+        )
+
     def _send(self, status_code: int, body: bytes, content_type: str) -> None:
         self.send_response(status_code)
         self.send_header("Content-Type", content_type)
@@ -227,6 +360,7 @@ def start_dashboard_server(
     port: int,
     registry: CollectorRegistry,
     session_factory: SessionFactory | None = None,
+    settings: Settings | None = None,
 ) -> tuple[DashboardHTTPServer, Thread]:
     """Start the dashboard and Prometheus endpoints on the same local port."""
     dashboard_html = DASHBOARD_FILE.read_bytes()
@@ -237,6 +371,7 @@ def start_dashboard_server(
             "registry": registry,
             "dashboard_html": dashboard_html,
             "session_factory": session_factory,
+            "settings": settings,
         },
     )
     server = DashboardHTTPServer((host, port), handler)
