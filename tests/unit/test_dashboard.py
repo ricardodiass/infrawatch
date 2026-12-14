@@ -3,10 +3,14 @@ from datetime import UTC, datetime
 from urllib.request import urlopen
 
 from prometheus_client import CollectorRegistry
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 from agent.collectors.system import DiskMetrics, MemoryMetrics, SystemMetrics
 from agent.dashboard import build_status_snapshot, start_dashboard_server
 from agent.prometheus import PrometheusExporter
+from app.core.database import Base
+from app.models import MonitoredService
 from app.schemas.probes import ProbeResult
 
 
@@ -85,6 +89,55 @@ def test_status_snapshot_distinguishes_failed_tls_inspection():
     assert service["reachable"] is False
     assert service["tls_check_success"] is False
     assert "tls_expiry_timestamp" not in service
+
+
+def test_status_snapshot_includes_names_for_active_services():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine, expire_on_commit=False)
+
+    with session_factory() as db:
+        db.add_all(
+            [
+                MonitoredService(
+                    id=1,
+                    name="Example Website",
+                    url="https://example.com/",
+                    is_active=False,
+                    interval_seconds=60,
+                ),
+                MonitoredService(
+                    id=2,
+                    name="Portal ITI - Gov.br",
+                    url="https://www.gov.br/iti/pt-br",
+                    is_active=True,
+                    interval_seconds=300,
+                ),
+            ]
+        )
+        db.commit()
+
+    registry = CollectorRegistry()
+    exporter = PrometheusExporter(registry)
+    exporter.update_http_probe(
+        "2",
+        ProbeResult(
+            reachable=True,
+            status_code=200,
+            latency_ms=125.0,
+        ),
+    )
+
+    snapshot = build_status_snapshot(registry, session_factory)
+
+    assert len(snapshot["services"]) == 1
+    assert snapshot["services"][0]["target"] == "2"
+    assert snapshot["services"][0]["name"] == "Portal ITI - Gov.br"
+    assert snapshot["services"][0]["url"] == "https://www.gov.br/iti/pt-br"
+    assert snapshot["services"][0]["interval_seconds"] == 300
+    assert snapshot["services"][0]["healthy"] is True
+
+    engine.dispose()
 
 
 def test_dashboard_serves_html_json_and_prometheus_metrics():

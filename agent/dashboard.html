@@ -94,7 +94,7 @@
     .service-card { padding: 19px; }
     .service-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     .service-name { font-size: 14px; font-weight: 750; }
-    .service-id { color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .service-id { color: var(--muted); font-size: 11px; margin-top: 4px; overflow-wrap: anywhere; }
     .service-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0; }
     .service-stat { background: var(--surface-soft); border-radius: 10px; padding: 11px; min-width: 0; }
     .service-stat small { display: block; color: var(--muted); font-size: 10px; margin-bottom: 5px; }
@@ -329,8 +329,8 @@
         const header = element("div", "service-header");
         const identity = element("div");
         identity.append(
-          element("div", "service-name", "Serviço #" + service.target),
-          element("div", "service-id", "Identificador interno do alvo")
+          element("div", "service-name", service.name || "Serviço #" + service.target),
+          element("div", "service-id", "Identificador interno #" + service.target)
         );
         const health = service.healthy === true
           ? pill("Disponível", "success")
