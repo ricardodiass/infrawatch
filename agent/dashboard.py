@@ -176,7 +176,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 build_status_snapshot(self.registry, self.session_factory),
                 ensure_ascii=False,
                 allow_nan=False,
-            ).encode("utf-8")
+            ).encode()
             self._send(200, payload, "application/json; charset=utf-8")
             return
 
@@ -211,7 +211,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if not self._is_local_same_origin_request():
             self._send(
                 403,
-                '{"detail":"Solicitação local não autorizada."}'.encode("utf-8"),
+                '{"detail":"Solicitação local não autorizada."}'.encode(),
                 "application/json; charset=utf-8",
             )
             return
@@ -219,7 +219,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if self.settings is None:
             self._send(
                 503,
-                '{"detail":"Configuração da API indisponível."}'.encode("utf-8"),
+                '{"detail":"Configuração da API indisponível."}'.encode(),
                 "application/json; charset=utf-8",
             )
             return
@@ -228,7 +228,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if not api_key:
             self._send(
                 503,
-                '{"detail":"API Key não configurada no .env."}'.encode("utf-8"),
+                '{"detail":"API Key não configurada no .env."}'.encode(),
                 "application/json; charset=utf-8",
             )
             return
@@ -241,7 +241,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if content_length < 1:
             self._send(
                 400,
-                '{"detail":"Corpo da requisição vazio ou inválido."}'.encode("utf-8"),
+                '{"detail":"Corpo da requisição vazio ou inválido."}'.encode(),
                 "application/json; charset=utf-8",
             )
             return
@@ -249,7 +249,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         if content_length > 16_384:
             self._send(
                 413,
-                '{"detail":"Requisição muito grande."}'.encode("utf-8"),
+                '{"detail":"Requisição muito grande."}'.encode(),
                 "application/json; charset=utf-8",
             )
             return
@@ -304,7 +304,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 (
                     '{"detail":"API indisponível. Inicie a API FastAPI '
                     'na porta configurada e tente novamente."}'
-                ).encode("utf-8"),
+                ).encode(),
                 "application/json; charset=utf-8",
             )
 
