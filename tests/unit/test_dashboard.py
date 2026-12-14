@@ -97,7 +97,7 @@ def test_status_snapshot_distinguishes_failed_tls_inspection():
     assert "tls_expiry_timestamp" not in service
 
 
-def test_status_snapshot_includes_names_for_active_services():
+def test_status_snapshot_includes_active_and_paused_services():
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     session_factory = sessionmaker(bind=engine, expire_on_commit=False)
@@ -126,6 +126,14 @@ def test_status_snapshot_includes_names_for_active_services():
     registry = CollectorRegistry()
     exporter = PrometheusExporter(registry)
     exporter.update_http_probe(
+        "1",
+        ProbeResult(
+            reachable=True,
+            status_code=200,
+            latency_ms=80.0,
+        ),
+    )
+    exporter.update_http_probe(
         "2",
         ProbeResult(
             reachable=True,
@@ -136,43 +144,67 @@ def test_status_snapshot_includes_names_for_active_services():
 
     snapshot = build_status_snapshot(registry, session_factory)
 
-    assert len(snapshot["services"]) == 1
-    assert snapshot["services"][0]["target"] == "2"
-    assert snapshot["services"][0]["name"] == "Portal ITI - Gov.br"
-    assert snapshot["services"][0]["url"] == "https://www.gov.br/iti/pt-br"
-    assert snapshot["services"][0]["interval_seconds"] == 300
-    assert snapshot["services"][0]["healthy"] is True
+    assert len(snapshot["services"]) == 2
+    paused, active = snapshot["services"]
+
+    assert paused["target"] == "1"
+    assert paused["name"] == "Example Website"
+    assert paused["is_active"] is False
+    assert "healthy" not in paused
+
+    assert active["target"] == "2"
+    assert active["name"] == "Portal ITI - Gov.br"
+    assert active["url"] == "https://www.gov.br/iti/pt-br"
+    assert active["interval_seconds"] == 300
+    assert active["is_active"] is True
+    assert active["healthy"] is True
 
     engine.dispose()
 
 
-def test_dashboard_forwards_service_creation_to_api_without_exposing_api_key():
+def test_dashboard_proxies_service_management_without_exposing_api_key():
     class RecordingAPIHandler(BaseHTTPRequestHandler):
-        def do_POST(self):
-            self.server.received_api_key = self.headers.get("X-API-Key")
+        def _respond(self, status_code):
             content_length = int(self.headers.get("Content-Length", "0"))
-            self.server.received_payload = json.loads(self.rfile.read(content_length))
-            response = json.dumps(
+            raw_body = self.rfile.read(content_length) if content_length else b""
+            payload = json.loads(raw_body) if raw_body else None
+            self.server.received_requests.append(
                 {
-                    "id": 3,
-                    "name": self.server.received_payload["name"],
-                    "url": self.server.received_payload["url"],
-                    "is_active": True,
-                    "interval_seconds": self.server.received_payload[
-                        "interval_seconds"
-                    ],
+                    "method": self.command,
+                    "path": self.path,
+                    "api_key": self.headers.get("X-API-Key"),
+                    "payload": payload,
                 }
-            ).encode("utf-8")
-            self.send_response(201)
+            )
+
+            if status_code == 204:
+                response = b""
+            else:
+                response = json.dumps(
+                    {"status": "ok", "method": self.command, "payload": payload}
+                ).encode("utf-8")
+
+            self.send_response(status_code)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(response)))
             self.end_headers()
-            self.wfile.write(response)
+            if response:
+                self.wfile.write(response)
+
+        def do_POST(self):
+            self._respond(201)
+
+        def do_PATCH(self):
+            self._respond(200)
+
+        def do_DELETE(self):
+            self._respond(204)
 
         def log_message(self, message, *args):
             return
 
     api_server = ThreadingHTTPServer(("127.0.0.1", 0), RecordingAPIHandler)
+    api_server.received_requests = []
     api_thread = Thread(target=api_server.serve_forever, daemon=True)
     api_thread.start()
 
@@ -196,7 +228,7 @@ def test_dashboard_forwards_service_creation_to_api_without_exposing_api_key():
     }
 
     try:
-        request = Request(
+        create_request = Request(
             dashboard_url + "/api/services",
             data=json.dumps(payload).encode("utf-8"),
             headers={
@@ -206,28 +238,68 @@ def test_dashboard_forwards_service_creation_to_api_without_exposing_api_key():
             method="POST",
         )
 
-        with urlopen(request, timeout=2) as response:
+        with urlopen(create_request, timeout=2) as response:
             result = json.loads(response.read())
             assert response.status == 201
-            assert result["name"] == "Portal de teste"
+            assert result["method"] == "POST"
 
-        assert api_server.received_api_key == "a" * 64
-        assert api_server.received_payload == payload
-
-        malicious_request = Request(
-            dashboard_url + "/api/services",
-            data=json.dumps(payload).encode("utf-8"),
+        update_payload = {"is_active": False}
+        update_request = Request(
+            dashboard_url + "/api/services/3",
+            data=json.dumps(update_payload).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
+                "Origin": dashboard_url,
+            },
+            method="PATCH",
+        )
+        with urlopen(update_request, timeout=2) as response:
+            result = json.loads(response.read())
+            assert response.status == 200
+            assert result["payload"] == update_payload
+
+        delete_request = Request(
+            dashboard_url + "/api/services/3",
+            headers={"Origin": dashboard_url},
+            method="DELETE",
+        )
+        with urlopen(delete_request, timeout=2) as response:
+            assert response.status == 204
+            assert response.read() == b""
+
+        assert api_server.received_requests == [
+            {
+                "method": "POST",
+                "path": "/services",
+                "api_key": "a" * 64,
+                "payload": payload,
+            },
+            {
+                "method": "PATCH",
+                "path": "/services/3",
+                "api_key": "a" * 64,
+                "payload": update_payload,
+            },
+            {
+                "method": "DELETE",
+                "path": "/services/3",
+                "api_key": "a" * 64,
+                "payload": None,
+            },
+        ]
+
+        malicious_request = Request(
+            dashboard_url + "/api/services/3",
+            headers={
                 "Origin": f"http://attacker.example:{dashboard.server_port}",
             },
-            method="POST",
+            method="DELETE",
         )
         with pytest.raises(HTTPError) as error:
             urlopen(malicious_request, timeout=2)
 
         assert error.value.code == 403
-        assert api_server.received_payload == payload
+        assert len(api_server.received_requests) == 3
     finally:
         dashboard.shutdown()
         dashboard.server_close()
@@ -268,6 +340,10 @@ def test_dashboard_serves_html_json_and_prometheus_metrics():
             assert "Visão geral da infraestrutura" in page
             assert 'id="service-form"' in page
             assert "Adicionar site para monitoramento" in page
+            assert "Pausar" in page
+            assert "Reativar" in page
+            assert "Excluir" in page
+            assert "service-action-message" in page
 
         with urlopen(base_url + "/api/status", timeout=2) as response:
             payload = json.loads(response.read())
